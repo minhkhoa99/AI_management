@@ -129,15 +129,16 @@ task `failed`. Danh sách rỗng là hợp lệ ("không có gì để gửi").
 Mục được gửi sau khi task `succeeded`, lần lượt từng mục, tối đa theo giới hạn của lịch (mặc định 5,
 trần 50). Mục vượt giới hạn được ghi "Bỏ qua: vượt giới hạn".
 
-| Trạng thái | Nghĩa                                | Giữ khoá |
-| ---------- | ------------------------------------ | -------- |
-| `pending`  | chờ gửi, hoặc chờ thử lại            | có       |
-| `sending`  | đã ghi xuống đĩa trước khi gọi mạng  | có       |
-| `sent`     | bên nhận xác nhận                    | có       |
-| `unknown`  | "Cần kiểm tra": không rõ đã gửi chưa | có       |
-| `failed`   | chắc chắn chưa gửi                   | không    |
-| `skipped`  | trùng khoá, hoặc vượt giới hạn       | không    |
-| `trial`    | chạy thử, không bao giờ gửi          | không    |
+| Trạng thái | Nghĩa                                              | Giữ khoá |
+| ---------- | -------------------------------------------------- | -------- |
+| `draft`    | bản chụp, task chưa `succeeded`; không bao giờ gửi | không    |
+| `pending`  | chờ gửi, hoặc chờ thử lại                          | có       |
+| `sending`  | đã ghi xuống đĩa trước khi gọi mạng                | có       |
+| `sent`     | bên nhận xác nhận                                  | có       |
+| `unknown`  | "Cần kiểm tra": không rõ đã gửi chưa               | có       |
+| `failed`   | chắc chắn chưa gửi                                 | không    |
+| `skipped`  | trùng khoá, hoặc vượt giới hạn                     | không    |
+| `trial`    | chạy thử, không bao giờ gửi                        | không    |
 
 - Khi task `succeeded`, trong cùng transaction: `draft` → `pending` và giữ khoá, hoặc `skipped` nếu trùng.
   Màn duyệt báo trước mục nào đang trùng. Task `failed` hoặc bị xoá thì xoá `draft`.
