@@ -24,7 +24,7 @@ Chủ dự án muốn đặt lịch một lần rồi agent tự làm khi đến
 **Ngoài phạm vi**
 
 - Tự merge code; lịch theo tháng hoặc biểu thức cron; chạy khi `aimanagement` không mở.
-- Đăng nhập OAuth và tự làm mới token; API cần nhiều lần gọi nối tiếp (dùng loại lệnh ở phần 3).
+- Đăng nhập OAuth ngoài YouTube (phần 3); API khác cần nhiều lần gọi nối tiếp (dùng loại lệnh ở phần 5).
 - Tài liệu QA đính kèm trong mẫu của lịch; agent Custom API ở lịch có bước gửi (không ghi được file).
 
 **Điều phải tránh**
@@ -164,7 +164,23 @@ Nút "Chạy thử" chạy trọn phần của agent và ghi mục ở `trial`, 
 và mọi bước "Bạn duyệt" (ghi rõ trên nhật ký); việc nhạy cảm bị từ chối như lịch tự động. Lần chạy thử
 không chặn lịch thật. Không có đường nào từ `trial` sang gửi.
 
-## 6. Phần 3: hành động loại lệnh
+## 6. Các phần sau
+
+### 6.1 Phần 3: hành động YouTube
+
+Chủ dự án duyệt hướng này ngày 2026-12-24; chi tiết viết thành thiết kế riêng trước khi làm. Đã chốt: đăng
+nhập Google một lần bằng dự án Google Cloud của người dùng, token mã hoá và agent không thấy; tải lên
+từng phần, tiếp tục được khi đứt mạng; giới hạn 10 MB ở 5.2 không áp dụng cho file video; mặc định luôn
+gửi rõ `privacyStatus: private` (API mặc định công khai); người dùng chọn chế độ hiển thị và khai báo nội
+dung AI (`containsSyntheticMedia`); màn xem có trình phát video.
+
+### 6.2 Phần 4: agent tự dựng video
+
+Chủ dự án chọn agent tự dựng video từ kịch bản, ảnh, giọng đọc (không phải người dùng bỏ video sẵn vào
+thư mục). Hướng: agent viết video bằng code và render trên máy. Công cụ, giọng đọc, nguồn ảnh và nhạc,
+thời gian render cần thiết kế riêng.
+
+### 6.3 Phần 5: hành động loại lệnh
 
 Lệnh do người dùng viết chạy qua shell, giống lệnh kiểm thử. Dữ liệu của agent chỉ đi qua stdin (JSON),
 bí mật qua biến môi trường, không bao giờ ghép vào lệnh. Mã thoát 0 = đã gửi, 10 = chắc chắn chưa gửi,
@@ -192,7 +208,7 @@ Gửi mail tìm việc     Thứ 2–6 08:00 · Tự động        [Bật]
 
 - Module mới `apps/server/src/modules/automation/` theo khung module chung; tạo task qua
   `CreateTaskUseCase`. Orchestration biết về tự động hoá chỉ qua cổng (kết thúc task, bổ sung prompt).
-- Enum, schema ở `packages/contracts`. Migration 017 cho phần 1, 018 cho phần 2, 019 cho phần 3.
+- Enum, schema ở `packages/contracts`. Migration 017 cho phần 1, 018 cho phần 2; phần sau lấy số kế tiếp.
 - Cập nhật trực tiếp qua SSE có sẵn.
 - Log chỉ có id, trạng thái, mã lỗi; không ghi nội dung, người nhận hay bí mật.
 - Email: dùng `nodemailer` (bundle vào server) — **chờ chủ dự án đồng ý** vì là thư viện ngoài danh sách.
@@ -209,7 +225,8 @@ Gửi mail tìm việc     Thứ 2–6 08:00 · Tự động        [Bật]
 
 ## 10. Thứ tự
 
-Ba phần, mỗi phần một PR và dùng được ngay: (1) lịch; (2) bước gửi HTTP + email; (3) loại lệnh.
+Mỗi phần một PR và dùng được ngay: (1) lịch; (2) bước gửi HTTP + email; (3) YouTube; (4) agent dựng video;
+(5) loại lệnh. Phần 3 và 4 có thiết kế riêng.
 
 ## 11. Để người làm quyết
 
