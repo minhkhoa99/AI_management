@@ -27,6 +27,16 @@ aimanagement doctor           # kiểm tra node, git, Claude Code, Codex
 - Agent chạy bằng Claude Code hoặc Codex cần CLI tương ứng đã cài và đăng nhập (`aimanagement doctor`).
 - Cập nhật: `npm i -g @minhkhoa/aimanagement@latest`. Gỡ: `npm rm -g @minhkhoa/aimanagement` (dữ liệu ở `~/.aiteam` vẫn giữ).
 
+## Tự động hoá
+
+Màn **Tự động hoá** tạo task theo lịch (mỗi N giờ, hằng ngày, theo ngày trong tuần); lỡ giờ thì chạy bù
+một lần khi mở lại. `aimanagement` phải đang chạy thì lịch mới chạy.
+
+- Mỗi lịch chọn: xong việc chờ bạn duyệt, hoặc chạy tự động hoàn toàn.
+- Kết quả gửi qua hành động bạn cấu hình: HTTP, email (SMTP), lệnh trên máy hoặc tải video lên YouTube.
+  Agent chỉ viết nội dung; có chống gửi trùng, xem trước và "Chạy thử" (không gửi).
+- Skill mẫu "Dựng video" cần Chrome/Edge và ffmpeg có sẵn trên máy.
+
 ## Phát triển
 
 ```
