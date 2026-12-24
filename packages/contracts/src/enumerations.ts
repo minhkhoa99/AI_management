@@ -99,8 +99,11 @@ export const STEP_OWNERS = [...AGENT_ROLES, 'user', 'department'] as const;
 export const stepOwnerSchema = z.enum(STEP_OWNERS);
 export type StepOwner = z.infer<typeof stepOwnerSchema>;
 
-/** Approval requests: a workflow step's gate, or work the agent paused for (sensitive action). */
-export const APPROVAL_KINDS = ['step_gate', 'sensitive_action'] as const;
+/**
+ * Approval requests: a workflow step's gate, work the agent paused for (sensitive action), or the
+ * result of a whole scheduled task (final review).
+ */
+export const APPROVAL_KINDS = ['step_gate', 'sensitive_action', 'final_review'] as const;
 export const approvalKindSchema = z.enum(APPROVAL_KINDS);
 export type ApprovalKind = z.infer<typeof approvalKindSchema>;
 
@@ -152,3 +155,16 @@ export const KNOWLEDGE_LESSON_SOURCES = [
 ] as const;
 export const knowledgeLessonSourceSchema = z.enum(KNOWLEDGE_LESSON_SOURCES);
 export type KnowledgeLessonSource = z.infer<typeof knowledgeLessonSourceSchema>;
+
+/**
+ * How a scheduled task ends: the user reviews the result, or nobody is asked (sensitive work is
+ * then declined, never approved). Tasks created by hand have no policy.
+ */
+export const TASK_REVIEW_POLICIES = ['final_review', 'unattended'] as const;
+export const taskReviewPolicySchema = z.enum(TASK_REVIEW_POLICIES);
+export type TaskReviewPolicy = z.infer<typeof taskReviewPolicySchema>;
+
+/** Why a schedule created a task: on time, late (the app was off), or "Chạy ngay". */
+export const SCHEDULE_RUN_TRIGGERS = ['scheduled', 'catch_up', 'manual'] as const;
+export const scheduleRunTriggerSchema = z.enum(SCHEDULE_RUN_TRIGGERS);
+export type ScheduleRunTrigger = z.infer<typeof scheduleRunTriggerSchema>;
