@@ -16,7 +16,7 @@ import {
   type DeliveryRecord,
   type DeliveryRepository,
 } from '../../domain/repositories/delivery.repository';
-import { requireDelivery } from './delivery-lookup';
+import { requireDelivery, requireUsableAction } from './delivery-lookup';
 
 const ACTION_HISTORY_LIMIT = 100;
 
@@ -71,6 +71,8 @@ export class ListDeliveriesUseCase {
 export class ResolveDeliveryUseCase {
   constructor(
     @Inject(DELIVERY_REPOSITORY) private readonly deliveryRepository: DeliveryRepository,
+    @Inject(DELIVERY_ACTION_REPOSITORY)
+    private readonly actionRepository: DeliveryActionRepository,
     @Inject(TRANSACTION_RUNNER) private readonly transactionRunner: TransactionRunner,
     private readonly listDeliveriesUseCase: ListDeliveriesUseCase,
   ) {}
@@ -89,6 +91,8 @@ export class ResolveDeliveryUseCase {
         });
         return;
       }
+      // Refused for a deleted action: its secrets are gone too.
+      requireUsableAction(this.actionRepository, delivery.actionId);
       // An unknown item still holds its own key; a failed one gave it back.
       if (!isUnknown && this.deliveryRepository.isKeyHeld(delivery.actionId, delivery.dedupeKey)) {
         throw new ConflictError('Mục khác cùng khoá chống trùng đã được gửi.', {

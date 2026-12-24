@@ -64,6 +64,10 @@ export interface DeliveryRepository {
   findDeliveringRun(taskId: string): DeliveringRun | undefined;
   /** Runs whose task succeeded and that have not decided what to send. */
   listRunsToSettle(): DeliveringRun[];
+  /** A run that will still decide what to send, through this action or of this schedule. */
+  hasOpenRun(owner: { actionId: string } | { scheduleId: string }): boolean;
+  /** true only for the first turn of the run that writes the outbox. */
+  openOutbox(taskId: string): boolean;
   markRunSettled(runId: string): void;
   recordOutboxRejections(runId: string, rejections: number): void;
 
@@ -75,7 +79,7 @@ export interface DeliveryRepository {
   listDeliveriesOfRun(runId: string): DeliveryRecord[];
   /** Newest first, without drafts and trials. */
   listDeliveriesOfAction(actionId: string, limit: number): DeliveryRecord[];
-  /** Something may have reached the other side already. */
+  /** Items exist whose duplicate key counts, or will once they are sent. */
   hasHistory(actionId: string): boolean;
   hasUnsentWork(actionId: string): boolean;
   isKeyHeld(actionId: string, dedupeKey: string): boolean;

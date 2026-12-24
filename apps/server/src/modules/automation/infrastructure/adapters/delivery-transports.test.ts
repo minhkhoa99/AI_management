@@ -10,6 +10,7 @@ import path from 'node:path';
 import { type DeliveryActionConfig, saveDeliveryActionRequestSchema } from '@aiteam/contracts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { OutgoingDelivery } from '../../application/ports/delivery.ports';
+import { buildDedupeKey } from '../../domain/outbox-item';
 import { renderMessage } from '../../domain/rendered-message';
 import { CommandDeliveryTransport } from './command-delivery.transport';
 import { HttpDeliveryTransport } from './http-delivery.transport';
@@ -279,6 +280,44 @@ describe('command delivery', () => {
   });
 });
 
+describe('command delivery that does not end cleanly', { timeout: 20_000 }, () => {
+  const transport = new CommandDeliveryTransport({ terminateProcessTree: () => undefined });
+  const send = (source: string, signal = NEVER, secret = 'bi-mat') => {
+    const file = path.join(folder, 'gui.cjs');
+    writeFileSync(file, source);
+    const command = `"${process.execPath}" "${file}"`;
+    return transport.sendDelivery(
+      outgoing({ kind: 'command', command }, { noi_dung: 'x' }, { token: secret }),
+      signal,
+    );
+  };
+
+  it('does not wait for a program the script left behind', async () => {
+    const outcome = await send(`
+      require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 8000)'],
+        { stdio: 'inherit', detached: true }).unref();
+      console.log('xong'); process.exit(0);`);
+    expect(outcome).toEqual({ kind: 'sent', detail: 'Mã thoát 0: xong' });
+  });
+
+  it('gives up on a script that cannot be stopped', async () => {
+    const outcome = await send('setTimeout(() => {}, 9000)', AbortSignal.timeout(300));
+    expect(outcome.kind).toBe('unknown');
+  });
+
+  it('hides a secret also where long output was cut', async () => {
+    const secret = 'S3CRET'.repeat(20);
+    for (const extra of [1_950, 63_900]) {
+      const outcome = await send(
+        `process.stdout.write(process.env.AITEAM_SECRET_TOKEN + 'a'.repeat(${extra}))`,
+        NEVER,
+        secret,
+      );
+      expect(outcome.detail).not.toContain('S3CRET');
+    }
+  });
+});
+
 describe('action rules', () => {
   const request = (config: unknown, extra = {}) =>
     saveDeliveryActionRequestSchema.safeParse({
@@ -298,6 +337,22 @@ describe('action rules', () => {
     url,
     headers: [],
     body: { kind: 'json', template },
+  });
+
+  it('refuses in a header what HTTP cannot carry, while the agent can still correct it', () => {
+    const config = {
+      ...http('https://a.example/x'),
+      headers: [{ name: 'Title', value: '{{noi_dung}}' }],
+    } as DeliveryActionConfig;
+    expect(() => renderMessage(config, { noi_dung: 'Tiêu đề' })).toThrow('không dấu');
+    expect(() => renderMessage(config, { noi_dung: 'Tieu de' })).not.toThrow();
+  });
+
+  it('keeps old content recognisable when an optional field is added or one is renamed', () => {
+    const before = buildDedupeKey([], { a: 'Xin chào', b: 'x' }, []);
+    expect(buildDedupeKey([], { a: 'Xin chào', b: 'x', them: '' }, [])).toBe(before);
+    expect(buildDedupeKey([], { noi_dung: 'xin  chào ', b: 'x' }, [])).toBe(before);
+    expect(buildDedupeKey([], { a: 'Xin chào', b: 'y' }, [])).not.toBe(before);
   });
 
   it('keeps the host fixed and templates resolvable', () => {

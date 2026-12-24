@@ -55,6 +55,10 @@ export class CollectOutboxUseCase implements TaskOutbox, OnModuleInit {
     this.outboxGate.connectOutbox(this);
   }
 
+  openOutbox(taskId: string): boolean {
+    return this.deliveryRepository.openOutbox(taskId);
+  }
+
   describeOutbox(taskId: string): string | null {
     const scheduleRun = this.deliveryRepository.findDeliveringRun(taskId);
     // Sent already: working on the task again sends nothing more.

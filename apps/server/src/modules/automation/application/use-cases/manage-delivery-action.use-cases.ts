@@ -116,7 +116,10 @@ export class DeleteDeliveryActionUseCase {
         code: 'DELIVERY_ACTION_IN_USE',
       });
     }
-    if (this.deliveryRepository.hasUnsentWork(actionId)) {
+    if (
+      this.deliveryRepository.hasUnsentWork(actionId) ||
+      this.deliveryRepository.hasOpenRun({ actionId })
+    ) {
       throw new ConflictError('Còn mục chưa gửi xong qua hành động này.', {
         code: 'DELIVERY_ACTION_BUSY',
       });

@@ -86,8 +86,8 @@ const headerSchema = templatePairSchema.refine(
   ({ name, value }) =>
     /^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/.test(name) &&
     !FORBIDDEN_HEADERS.has(name.toLowerCase()) &&
-    !/[\r\n]/.test(value),
-  'Header không hợp lệ hoặc do nền tảng tự đặt',
+    /^[\t\x20-\x7e]*$/.test(value),
+  'Header không hợp lệ (chỉ chữ không dấu) hoặc do nền tảng tự đặt',
 );
 
 const httpBodySchema = z.discriminatedUnion('kind', [

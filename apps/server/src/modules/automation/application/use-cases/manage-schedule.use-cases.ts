@@ -1,4 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { ConflictError } from '../../../../shared/errors/app-error';
+import {
+  DELIVERY_REPOSITORY,
+  type DeliveryRepository,
+} from '../../domain/repositories/delivery.repository';
 import type { SaveScheduleRequest, Schedule as ScheduleDto } from '@aiteam/contracts';
 import { ID_GENERATOR, type IdGenerator } from '../../../../shared/identifiers/id-generator';
 import { Schedule } from '../../domain/entities/schedule';
@@ -80,10 +85,18 @@ export class ToggleScheduleUseCase {
 export class DeleteScheduleUseCase {
   constructor(
     @Inject(SCHEDULE_REPOSITORY) private readonly scheduleRepository: ScheduleRepository,
+    @Inject(DELIVERY_REPOSITORY) private readonly deliveryRepository: DeliveryRepository,
   ) {}
 
   deleteSchedule(scheduleId: string): void {
     requireSchedule(this.scheduleRepository, scheduleId);
+    // The run goes with the schedule, so what its task made would silently never be sent.
+    if (this.deliveryRepository.hasOpenRun({ scheduleId })) {
+      throw new ConflictError(
+        'Lịch còn một lần chạy chưa gửi xong. Tắt lịch, rồi duyệt hoặc xoá task đó trước khi xoá lịch.',
+        { code: 'SCHEDULE_RUN_NOT_SENT' },
+      );
+    }
     this.scheduleRepository.deleteSchedule(scheduleId);
   }
 }

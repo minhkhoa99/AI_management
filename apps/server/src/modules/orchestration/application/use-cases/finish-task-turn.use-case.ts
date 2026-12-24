@@ -148,50 +148,70 @@ export class FinishTaskTurnUseCase {
       this.taskRepository.updateTask(task);
       return;
     }
-    if (report.outcome !== 'fail' && !(await this.takeOutbox(task, workDirectory))) {
-      this.taskRepository.updateTask(task);
-      return;
-    }
+    const judgedTask =
+      report.outcome === 'fail' ? task : await this.takeOutbox(task, workDirectory);
+    if (judgedTask === null) return;
     if (step === undefined) {
       this.progression.applyGateResult(
-        task,
+        judgedTask,
         report.outcome !== 'fail',
         failureFeedback(report),
         'agent_failure',
       );
-      this.taskRepository.updateTask(task);
+      this.taskRepository.updateTask(judgedTask);
       return;
     }
-    await this.evaluateStepGate(task, step, report, {
+    await this.evaluateStepGate(judgedTask, step, report, {
       agentId: state.assigneeAgentId ?? '',
       name: agentName,
       workDirectory: workDirectory ?? state.worktreePath ?? '',
     });
   }
 
-  /** What a scheduled task sends, copied before the step is judged; false: the turn ends here. */
-  private async takeOutbox(task: Task, workDirectory: string | null): Promise<boolean> {
+  /**
+   * What a scheduled task sends, copied before the step is judged. Returns the task to go on
+   * with, or null when the turn ends here. Copying may take a while (a video): the task counts as
+   * running meanwhile, so no other turn starts in its worktree.
+   */
+  private async takeOutbox(task: Task, workDirectory: string | null): Promise<Task | null> {
+    if (!this.outboxGate.collectsAfterTurn(task)) return task;
+    this.taskRepository.updateTask(task);
+    this.runRegistry.reserveRun(task.id, null, 'outbox', workDirectory);
     const result = await this.outboxGate.collectAfterTurn(task, workDirectory);
-    if (result === null) return true;
-    if (result.accepted) {
-      this.recordEvent(task, 'outbox_collected', { detail: result.detail });
-      return true;
+    const stopReason = this.runRegistry.releaseRun(task.id);
+    const current = this.taskRepository.findTaskById(task.id);
+    if (current === undefined) return null;
+    if (stopReason === 'delete') {
+      await this.taskRemoval.removeTask(current);
+      return null;
     }
-    this.recordEvent(task, 'outbox_rejected', { detail: result.problem });
+    if (stopReason === 'pause') {
+      current.pause();
+      this.recordEvent(current, 'task_paused', {});
+      this.taskRepository.updateTask(current);
+      return null;
+    }
+    if (result === null) return current;
+    if (result.accepted) {
+      this.recordEvent(current, 'outbox_collected', { detail: result.detail });
+      return current;
+    }
+    this.recordEvent(current, 'outbox_rejected', { detail: result.problem });
     if (result.givesUp) {
       const reason = `Nội dung cần gửi vẫn chưa hợp lệ: ${result.problem}`;
-      this.recordEvent(task, 'task_failed', { detail: reason, stepId: task.currentStepId });
-      task.fail(reason);
-      return false;
+      this.recordEvent(current, 'task_failed', { detail: reason, stepId: current.currentStepId });
+      current.fail(reason);
+    } else {
+      const state = current.toState();
+      current.addFeedback(`Nội dung cần gửi chưa hợp lệ, sửa rồi báo xong lại: ${result.problem}`);
+      current.requeue({
+        stepId: state.currentStepId,
+        retriesUsed: state.stepAttempt,
+        note: 'Nội dung cần gửi chưa hợp lệ: agent sửa lại.',
+      });
     }
-    const state = task.toState();
-    task.addFeedback(`Nội dung cần gửi chưa hợp lệ, sửa rồi báo xong lại: ${result.problem}`);
-    task.requeue({
-      stepId: state.currentStepId,
-      retriesUsed: state.stepAttempt,
-      note: 'Nội dung cần gửi chưa hợp lệ: agent sửa lại.',
-    });
-    return false;
+    this.taskRepository.updateTask(current);
+    return null;
   }
 
   /** Unattended task: never approved by the platform; asking again on the same step ends it. */

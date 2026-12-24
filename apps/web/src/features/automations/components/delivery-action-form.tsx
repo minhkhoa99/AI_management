@@ -232,7 +232,7 @@ export function DeliveryActionForm({ editedAction, onClose }: DeliveryActionForm
         </fieldset>
         <p className={styles.mutedText}>
           {isDedupeLocked
-            ? 'Đã gửi qua hành động này nên khoá chống trùng không đổi được. Muốn khác thì tạo hành động mới.'
+            ? 'Đã có nội dung đi qua hành động này nên khoá chống trùng không đổi được. Muốn khác thì tạo hành động mới.'
             : dedupeFields.length === 0
               ? 'Chưa chọn khoá: chỉ bỏ qua khi toàn bộ nội dung giống hệt lần đã gửi.'
               : `Mỗi giá trị ${dedupeFields.join(' + ')} chỉ được gửi một lần.`}{' '}

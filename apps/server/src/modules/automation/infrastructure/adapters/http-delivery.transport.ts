@@ -38,7 +38,12 @@ export class HttpDeliveryTransport implements DeliveryTransport {
     if (url.origin !== origin) throw new Error('the URL left its host');
     const headers = new Headers();
     for (const header of rendered.headers) {
-      headers.append(header.name, revealSecrets(header.value, secrets));
+      const value = revealSecrets(header.value, secrets);
+      if (!/^[\t\x20-\x7e]*$/.test(value)) {
+        const detail = `Bí mật trong header ${header.name} có ký tự không dùng được.`;
+        return { kind: 'not_sent', retry: false, detail };
+      }
+      headers.append(header.name, value);
     }
     const body = await buildBody(delivery, headers);
 

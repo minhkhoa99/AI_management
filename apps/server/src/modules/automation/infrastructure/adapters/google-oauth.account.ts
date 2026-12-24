@@ -56,11 +56,13 @@ export class GoogleOAuthAccount implements GoogleAccount, OnApplicationShutdown 
     let redirectUri = '';
 
     const listener = createServer((request, response) => {
-      const url = new URL(request.url ?? '/', 'http://127.0.0.1');
+      // "//" and the like do not parse: anybody may send them, nothing here may throw.
+      const target = request.url ?? '/';
+      const url = URL.canParse(target, redirectUri) ? new URL(target, redirectUri) : null;
       // Anything else that reaches the port (favicon, another page guessing) changes nothing.
       if (
         request.method !== 'GET' ||
-        url.pathname !== '/' ||
+        url?.pathname !== '/' ||
         url.searchParams.get('state') !== state
       ) {
         answerPage(response, 404, 'Yêu cầu không hợp lệ.');

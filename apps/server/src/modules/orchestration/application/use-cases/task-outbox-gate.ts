@@ -25,11 +25,21 @@ export class TaskOutboxGate {
       : null;
   }
 
+  /** Whether the folder must be emptied before this turn (see TaskOutbox.openOutbox). */
+  openForTurn(taskId: string): boolean {
+    return this.taskOutbox?.openOutbox(taskId) ?? false;
+  }
+
+  collectsAfterTurn(task: Task): boolean {
+    const { worktreePath, currentStepId } = task.toState();
+    return worktreePath !== null && this.describeForTurn(task, currentStepId) !== null;
+  }
+
   /** null when this turn has nothing to hand over. */
   async collectAfterTurn(task: Task, workDirectory: string | null): Promise<OutboxResult | null> {
-    const { worktreePath, currentStepId } = task.toState();
+    const { worktreePath } = task.toState();
     if (worktreePath === null || this.taskOutbox === null) return null;
-    if (this.describeForTurn(task, currentStepId) === null) return null;
+    if (!this.collectsAfterTurn(task)) return null;
     return this.taskOutbox.collectOutbox({
       taskId: task.id,
       worktreePath,

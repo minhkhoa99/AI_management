@@ -11,6 +11,8 @@ export type OutboxResult =
 export interface TaskOutbox {
   /** What the agent that makes the result is told to write; null when the task sends nothing. */
   describeOutbox(taskId: string): string | null;
+  /** true once per task, before the first turn that writes: whatever is there is not from it. */
+  openOutbox(taskId: string): boolean;
   /** Takes a copy of what the agent wrote. Never rejects. */
   collectOutbox(input: {
     taskId: string;

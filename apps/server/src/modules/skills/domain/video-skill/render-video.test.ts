@@ -1,5 +1,5 @@
 import { execFile, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -55,8 +55,16 @@ describe.runIf(hasFfmpeg && hasBrowser)('rendering a video', { timeout: 60_000 }
     const page = (color: string) =>
       `<!doctype html><!-- ${folder} --><body style="margin:0;background:${color}"><style>
         p{animation:a 1s linear both}@keyframes a{from{opacity:0}}</style><p>x</p>`;
+    const logo = path.join(folder, 'chung', 'logo.svg');
+    const drawLogo = (color: string) =>
+      writeFileSync(
+        logo,
+        `<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><path fill="${color}" d="M0 0h9v9z"/></svg>`,
+      );
+    mkdirSync(path.dirname(logo));
+    drawLogo('red');
     writeFileSync(path.join(folder, 'a.html'), page('#0a0'));
-    writeFileSync(path.join(folder, 'b.html'), page('#00a'));
+    writeFileSync(path.join(folder, 'b.html'), `${page('#00a')}<img src="chung/logo.svg">`);
     const video = {
       width: 320,
       height: 180,
@@ -86,6 +94,12 @@ describe.runIf(hasFfmpeg && hasBrowser)('rendering a video', { timeout: 60_000 }
       { codec_name: 'aac' },
     ]);
     expect(Math.abs(Number(format.duration) - 1.5)).toBeLessThan(0.2);
+
+    // Another picture under the same name: only the scene that shows it is rendered again.
+    drawLogo('blue');
+    const redrawn = await render(video);
+    expect(redrawn.output).toContain('Cảnh 1: dùng lại');
+    expect(redrawn.output).toMatch(/Cảnh 2: .*dựng mất/);
 
     writeFileSync(path.join(folder, 'b.html'), `${page('#a00')}<img src="thieu.png">`);
     const second = await render(video);

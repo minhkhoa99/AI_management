@@ -88,6 +88,17 @@ export function maskSecrets(text: string): string {
   return text.replace(SECRET_MARKER, SECRET_MASK);
 }
 
+/** Blanks out the secrets themselves in what a server or a script answered. */
+export function maskSecretValues(text: string, secrets: ReadonlyMap<string, string>): string {
+  let masked = text;
+  for (const secret of secrets.values()) {
+    for (const form of [secret, encodeURIComponent(secret), JSON.stringify(secret).slice(1, -1)]) {
+      masked = masked.replaceAll(form, SECRET_MASK);
+    }
+  }
+  return masked;
+}
+
 /** Applies `change` to every string inside a JSON value (not to the keys). */
 export function mapJsonStrings(value: unknown, change: (text: string) => string): unknown {
   if (typeof value === 'string') return change(value);
@@ -135,7 +146,7 @@ function renderHttpMessage(
     pathAndQuery,
     headers: config.headers.map((header) => ({
       name: header.name,
-      value: requireSingleLine(fillTemplate(header.value, values), `header ${header.name}`),
+      value: requireHeaderText(fillTemplate(header.value, values), header.name),
     })),
     body: renderHttpBody(config, values),
   };
@@ -232,6 +243,16 @@ function renderYoutubeMessage(
     containsSyntheticMedia,
     madeForKids,
   };
+}
+
+/** Only ASCII is safe in a header (NUL: the marker of a secret). */
+function requireHeaderText(text: string, headerName: string): string {
+  if (/[^\0\t\x20-\x7e]/.test(text)) {
+    throw refuse(
+      `Header ${headerName} chỉ nhận chữ không dấu, số và ký hiệu ASCII, không xuống dòng.`,
+    );
+  }
+  return text;
 }
 
 function requireSingleLine(text: string, place: string): string {

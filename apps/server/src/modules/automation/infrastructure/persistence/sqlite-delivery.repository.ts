@@ -47,6 +47,10 @@ const DELIVERY_COLUMNS = `id, action_id, run_id, position, fields_json, files_js
   dedupe_key, status, attempts, retry_after, detail, created_at, sent_at`;
 const RUN_COLUMNS = `r.id, r.task_id, r.delivery_action_id, r.delivery_limit, r.is_trial,
   r.settled_at, r.outbox_rejections`;
+/** Its task may still succeed and then sends. A failed one sends only if the user reruns it. */
+const OPEN_RUN = `SELECT 1 FROM schedule_runs r JOIN tasks t ON t.id = r.task_id
+  WHERE r.delivery_action_id IS NOT NULL AND r.is_trial = 0 AND r.settled_at IS NULL
+    AND t.status NOT IN ('failed', 'cancelled')`;
 const KEY_HOLDERS = KEY_HOLDING_DELIVERY_STATUSES.map((status) => `'${status}'`).join(', ');
 const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 
@@ -69,6 +73,18 @@ export class SqliteDeliveryRepository implements DeliveryRepository {
 
   listRunsToSettle(): DeliveringRun[] {
     return (this.statements.runsToSettle.all() as unknown as RunRow[]).map(toRun);
+  }
+
+  hasOpenRun(owner: { actionId: string } | { scheduleId: string }): boolean {
+    const row =
+      'actionId' in owner
+        ? this.statements.openRunOfAction.get(owner.actionId)
+        : this.statements.openRunOfSchedule.get(owner.scheduleId);
+    return row !== undefined;
+  }
+
+  openOutbox(taskId: string): boolean {
+    return Number(this.statements.openOutbox.run(taskId).changes) === 1;
   }
 
   markRunSettled(runId: string): void {
@@ -197,6 +213,11 @@ function prepareStatements(database: DatabaseSync) {
           AND t.status = 'succeeded'
         ORDER BY r.created_at, r.rowid`,
     ),
+    openRunOfAction: database.prepare(`${OPEN_RUN} AND r.delivery_action_id = ? LIMIT 1`),
+    openRunOfSchedule: database.prepare(`${OPEN_RUN} AND r.schedule_id = ? LIMIT 1`),
+    openOutbox: database.prepare(
+      'UPDATE schedule_runs SET outbox_opened = 1 WHERE task_id = ? AND outbox_opened = 0',
+    ),
     settleRun: database.prepare(`UPDATE schedule_runs SET settled_at = ${NOW} WHERE id = ?`),
     recordRejections: database.prepare(
       'UPDATE schedule_runs SET outbox_rejections = ? WHERE id = ?',
@@ -224,7 +245,7 @@ function prepareStatements(database: DatabaseSync) {
         ORDER BY created_at DESC, position LIMIT ?`,
     ),
     history: database.prepare(
-      `SELECT 1 FROM deliveries WHERE action_id = ? AND status IN (${KEY_HOLDERS}) LIMIT 1`,
+      "SELECT 1 FROM deliveries WHERE action_id = ? AND status NOT IN ('trial', 'skipped') LIMIT 1",
     ),
     unsentWork: database.prepare(
       `SELECT 1 FROM deliveries

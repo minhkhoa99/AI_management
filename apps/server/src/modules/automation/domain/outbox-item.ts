@@ -75,10 +75,13 @@ export function buildDedupeKey(
     dedupeFields.length > 0
       ? [...dedupeFields].sort().map((name) => [name, normaliseForKey(texts[name] ?? '')])
       : [
-          ...Object.keys(texts)
-            .sort()
-            .map((name) => [name, normaliseForKey(texts[name] ?? '')]),
-          ...files.map((file) => [file.field, file.sha256]),
+          // Values without their names, empty ones left out: renaming a field or adding an
+          // optional one must not make old content look new.
+          ...Object.values(texts)
+            .map(normaliseForKey)
+            .filter((value) => value !== '')
+            .sort(),
+          ...files.map((file) => file.sha256).sort(),
         ];
   return createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 }

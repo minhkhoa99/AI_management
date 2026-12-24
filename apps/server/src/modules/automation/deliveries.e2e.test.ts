@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -28,6 +29,8 @@ import {
   DELIVERY_ACTION_REPOSITORY,
   type DeliveryActionRepository,
 } from './domain/repositories/delivery.repository';
+import { TaskOutboxGate } from '../orchestration/application/use-cases/task-outbox-gate';
+import { CollectOutboxUseCase } from './application/use-cases/collect-outbox.use-case';
 import { SendDeliveriesUseCase } from './application/use-cases/send-deliveries.use-case';
 
 interface Item {
@@ -241,6 +244,73 @@ describe('deliveries', { timeout: 60_000 }, () => {
     await app.callApi('DELETE', `/api/schedules/${schedule.id}`);
     const history = await app.callApi('GET', `/api/delivery-actions/${action.id}/deliveries`);
     expect(deliveryListSchema.parse(history.body)).toHaveLength(1);
+  });
+
+  it('keeps the action, its key and the schedule while content waits for approval', async () => {
+    const action = await createAction();
+    const other = await createAction();
+    const schedule = await createSchedule(action.id, { reviewPolicy: 'final_review' });
+    await runUntil(schedule.id, ['draft']);
+    await waitForTask(schedule.id, 'waiting_approval');
+    const changedKey = await app.callApi(
+      'PUT',
+      `/api/delivery-actions/${action.id}`,
+      actionBody({ dedupeFields: ['noi_dung'], secrets: [{ name: 'token' }] }),
+    );
+    expect(changedKey.statusCode).toBe(409);
+    expect((await app.callApi('DELETE', `/api/schedules/${schedule.id}`)).body).toMatchObject({
+      error: { code: 'SCHEDULE_RUN_NOT_SENT' },
+    });
+    // The schedule uses another action by now; the waiting run still needs the old one.
+    await app.callApi('PUT', `/api/schedules/${schedule.id}`, {
+      timing: schedule.timing,
+      reviewPolicy: 'final_review',
+      delivery: { actionId: other.id, limit: 5 },
+      task: schedule.task,
+    });
+    expect((await app.callApi('DELETE', `/api/delivery-actions/${action.id}`)).statusCode).toBe(
+      409,
+    );
+  });
+
+  it('never sends what lay in the outbox before the agent that writes it started', async () => {
+    const action = await createAction();
+    const folder = path.join(project, '.aiteam-outbox');
+    mkdirSync(folder);
+    writeFileSync(
+      path.join(folder, 'items.json'),
+      JSON.stringify([{ email: 'cu@a.example', noi_dung: 'Cũ' }]),
+    );
+    const git = (...gitArguments: string[]) =>
+      execFileSync('git', ['-C', project, ...gitArguments], { windowsHide: true });
+    git('init', '-q');
+    git('add', '-A', '-f');
+    git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'cu');
+    engine.respond = () => Promise.resolve(report('done', 'quên ghi file'));
+    const schedule = await createSchedule(action.id);
+    await app.callApi('POST', `/api/schedules/${schedule.id}/runs`);
+    await waitForTask(schedule.id, 'failed');
+    expect(received).toEqual([]);
+  });
+
+  it('honours a pause asked for while the content is being copied', async () => {
+    const action = await createAction();
+    const schedule = await createSchedule(action.id);
+    const outboxOfRuns = app.application.get(CollectOutboxUseCase);
+    app.application.get(TaskOutboxGate, { strict: false }).connectOutbox({
+      openOutbox: (taskId) => outboxOfRuns.openOutbox(taskId),
+      describeOutbox: (taskId) => outboxOfRuns.describeOutbox(taskId),
+      collectOutbox: async (input) => {
+        const paused = await app.callApi('POST', `/api/tasks/${input.taskId}/pause`);
+        expect(paused.statusCode, JSON.stringify(paused.body)).toBeLessThan(300);
+        return outboxOfRuns.collectOutbox(input);
+      },
+    });
+    await app.callApi('POST', `/api/schedules/${schedule.id}/runs`);
+    await waitForTask(schedule.id, 'paused');
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    expect((await latestRun(schedule.id))?.task?.status).toBe('paused');
+    expect(received).toEqual([]);
   });
 
   it('lets the agent correct its file twice, then fails the task', async () => {

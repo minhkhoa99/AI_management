@@ -200,7 +200,7 @@ export class StartTaskTurnUseCase {
       await this.taskWorkspace.prepareOutboxFolder(
         workspace.worktreePath,
         workspace.agentDirectory,
-        { clear: state.worktreePath === null },
+        { clear: this.outboxGate.openForTurn(taskId) },
       );
     }
     const current = this.taskRepository.findTaskById(taskId);

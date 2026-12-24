@@ -2,6 +2,7 @@
 --
 -- delivery_actions is rebuilt to add 'youtube' to its kinds (runner: rebuildsTables), and gains
 -- account_label: the channel the stored refresh token belongs to (null: not connected).
+-- schedule_runs.outbox_opened: the outbox folder was emptied for this run; that happens once.
 
 CREATE TABLE delivery_actions_rebuilt (
   id                 TEXT PRIMARY KEY,
@@ -21,3 +22,6 @@ INSERT INTO delivery_actions_rebuilt
     FROM delivery_actions ORDER BY rowid;
 DROP TABLE delivery_actions;
 ALTER TABLE delivery_actions_rebuilt RENAME TO delivery_actions;
+
+ALTER TABLE schedule_runs ADD COLUMN outbox_opened INTEGER NOT NULL DEFAULT 0
+  CHECK (outbox_opened IN (0, 1));

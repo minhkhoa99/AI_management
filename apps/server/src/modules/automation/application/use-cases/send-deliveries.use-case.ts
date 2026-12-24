@@ -5,6 +5,7 @@ import {
   SECRET_VAULT,
   type SecretVault,
 } from '../../../providers/application/ports/secret-vault.port';
+import { maskSecretValues } from '../../domain/rendered-message';
 import {
   DELIVERY_ACTION_REPOSITORY,
   DELIVERY_REPOSITORY,
@@ -74,8 +75,8 @@ export class SendDeliveriesUseCase implements OnModuleInit, OnApplicationShutdow
     try {
       const action = this.actionRepository.findAction(delivery.actionId)?.toState();
       const transport = this.transports.find((one) => one.kind === action?.config.kind);
-      if (action === undefined || transport === undefined) {
-        return { kind: 'not_sent', retry: false, detail: 'Hành động không còn dùng được.' };
+      if (action === undefined || action.archived || transport === undefined) {
+        return { kind: 'not_sent', retry: false, detail: 'Hành động đã bị xoá.' };
       }
       for (const { name, encryptedValue } of action.secrets) {
         secrets.set(name, this.secretVault.decryptSecret(encryptedValue));
@@ -129,11 +130,5 @@ export class SendDeliveriesUseCase implements OnModuleInit, OnApplicationShutdow
 
 /** Servers and scripts may echo what they were sent: secrets are blanked out before storing. */
 function cleanDetail(detail: string, secrets: ReadonlyMap<string, string>): string {
-  let cleaned = detail;
-  for (const secret of secrets.values()) {
-    for (const form of [secret, encodeURIComponent(secret), JSON.stringify(secret).slice(1, -1)]) {
-      cleaned = cleaned.replaceAll(form, '••••');
-    }
-  }
-  return cleaned.replace(/\s+/g, ' ').trim().slice(0, DETAIL_MAX_LENGTH);
+  return maskSecretValues(detail, secrets).replace(/\s+/g, ' ').trim().slice(0, DETAIL_MAX_LENGTH);
 }

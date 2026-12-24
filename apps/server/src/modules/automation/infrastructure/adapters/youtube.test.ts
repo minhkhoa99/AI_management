@@ -272,6 +272,8 @@ describe('Google sign-in', () => {
     expect(query.get('code_challenge_method')).toBe('S256');
     const state = query.get('state') ?? '';
     expect((await comeBack(query, { state: 'đoán', code: 'x' })).status).toBe(404);
+    // "//" is no URL: it must not throw (that would end the whole app).
+    expect((await fetch(`${query.get('redirect_uri')}//`)).status).toBe(404);
     expect((await comeBack(query, { state, code: 'ma' })).text).toContain('Đã kết nối');
     expect(stored).toEqual([{ refreshToken: 'refresh-moi', channelTitle: 'Kênh của tôi' }]);
     expect(tokenRequests[0]?.get('code_verifier')).toMatch(/^[\w-]{64}$/);

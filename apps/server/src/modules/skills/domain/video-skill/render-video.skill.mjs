@@ -390,6 +390,13 @@ async function openScene(browser, scene, video) {
       });
       return Buffer.from(image, 'base64');
     },
+    /** File → content hash, of everything the page loaded. */
+    hashSources() {
+      const filePaths = [...new Set(requestUrls.values())]
+        .filter((url) => url.startsWith('file:'))
+        .map((url) => fileURLToPath(url.replace(/[?#].*$/, '')));
+      return Object.fromEntries(filePaths.map((filePath) => [filePath, hashFile(filePath)]));
+    },
     async close() {
       browser.listeners.delete(listener);
       await browser.send('Target.closeTarget', { targetId });
@@ -436,6 +443,7 @@ async function renderScene(browser, scene, video, files) {
     encoder.once('close', resolve);
   });
   let page = null;
+  let sources;
   try {
     page = await openScene(browser, scene, video);
     for (let frame = 0; frame < frameCount; frame += 1) {
@@ -447,6 +455,7 @@ async function renderScene(browser, scene, video, files) {
       if (encoder.exitCode !== null) break;
     }
     encoder.stdin.end();
+    sources = page.hashSources();
     if ((await ended) !== 0) throw new VideoError(`ffmpeg lỗi: ${complaint.trim()}`);
   } catch (error) {
     encoder.kill();
@@ -455,42 +464,32 @@ async function renderScene(browser, scene, video, files) {
   } finally {
     await page?.close().catch(() => undefined);
   }
+  writeFileSync(files.sources, JSON.stringify(sources));
   // Only a finished scene gets its final name, so an interrupted one is never reused.
   renameSync(partPath, files.video);
 }
 
-/** Changes whenever anything the scene may show changes: every file beside its page counts. */
-function fingerprintScene(scene, video, folderFingerprint) {
+/** Names the cached scene; the files its page loaded are checked separately (isUnchanged). */
+function fingerprintScene(scene, video) {
   const sound = scene.audioPath === null ? '' : hashFile(scene.audioPath);
   const { width, height, fps, language, captions } = video;
   return createHash('sha256')
     .update(readFileSync(fileURLToPath(import.meta.url)))
     .update(JSON.stringify([width, height, fps, language, captions, scene.narration]))
-    .update(JSON.stringify([scene.seconds, sound, hashFile(scene.htmlPath), folderFingerprint]))
+    .update(JSON.stringify([scene.seconds, sound, scene.htmlPath, hashFile(scene.htmlPath)]))
     .digest('hex')
     .slice(0, 32);
 }
 
 const hashFile = (filePath) => createHash('sha256').update(readFileSync(filePath)).digest('hex');
 
-/** Images, styles, fonts… next to the scenes (not the scenes themselves, they count one by one). */
-function fingerprintAssets(video) {
-  const scenePaths = new Set(video.scenes.map((scene) => scene.htmlPath));
-  const folders = new Set(video.scenes.map((scene) => path.dirname(scene.htmlPath)));
-  const parts = [];
-  const visit = (folder) => {
-    for (const entry of readdirSync(folder, { withFileTypes: true })) {
-      if (entry.name.startsWith('.') || ['node_modules', SHEET_NAME].includes(entry.name)) continue;
-      const entryPath = path.join(folder, entry.name);
-      if (entry.isDirectory()) visit(entryPath);
-      else if (entry.isFile() && !scenePaths.has(entryPath) && !/\.(json|mp4)$/i.test(entry.name)) {
-        const { size, mtimeMs } = statSync(entryPath);
-        parts.push(`${entryPath}|${size}|${mtimeMs}`);
-      }
-    }
-  };
-  for (const folder of folders) visit(folder);
-  return createHash('sha256').update(parts.sort().join('\n')).digest('hex');
+/** The scene is finished and every image, style, font… its page loaded is still the same. */
+function isUnchanged(files) {
+  if (![files.video, files.still, files.sources].every((filePath) => existsSync(filePath))) {
+    return false;
+  }
+  const sources = Object.entries(JSON.parse(readFileSync(files.sources, 'utf8')));
+  return sources.every(([filePath, hash]) => existsSync(filePath) && hashFile(filePath) === hash);
 }
 
 function removeOldCaches() {
@@ -581,15 +580,14 @@ async function main() {
       );
     }
 
-    const assets = fingerprintAssets(video);
     const sceneFiles = [];
     for (const scene of video.scenes) {
-      const fingerprint = fingerprintScene(scene, video, assets);
+      const fingerprint = fingerprintScene(scene, video);
       // Another voice (one was installed since) is another scene.
       const base = path.join(CACHE_ROOT, `${fingerprint}-${scene.soundPath === null ? 0 : 1}`);
-      const files = { video: `${base}.mp4`, still: `${base}.jpg` };
+      const files = { video: `${base}.mp4`, still: `${base}.jpg`, sources: `${base}.json` };
       sceneFiles.push(files);
-      if (existsSync(files.video) && existsSync(files.still)) {
+      if (isUnchanged(files)) {
         console.log(`${scene.label}: dùng lại, ${scene.length.toFixed(1)} giây`);
         continue;
       }
