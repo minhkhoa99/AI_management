@@ -11,6 +11,7 @@ export class SqliteDepartmentWorkload implements DepartmentWorkload {
   private readonly countDepartmentTasksStatement: StatementSync;
   private readonly countAgentTasksStatement: StatementSync;
   private readonly countHandoffStepsStatement: StatementSync;
+  private readonly countSchedulesStatement: StatementSync;
 
   constructor(@Inject(SQLITE_DATABASE) database: DatabaseSync) {
     this.countDepartmentTasksStatement = database.prepare(
@@ -22,6 +23,9 @@ export class SqliteDepartmentWorkload implements DepartmentWorkload {
     );
     this.countHandoffStepsStatement = database.prepare(
       'SELECT COUNT(*) AS row_count FROM workflow_steps WHERE handoff_department_id = ?',
+    );
+    this.countSchedulesStatement = database.prepare(
+      'SELECT COUNT(*) AS row_count FROM schedules WHERE department_id = ?',
     );
   }
 
@@ -35,6 +39,10 @@ export class SqliteDepartmentWorkload implements DepartmentWorkload {
 
   countHandoffStepsTargeting(departmentId: string): number {
     return readCount(this.countHandoffStepsStatement.get(departmentId));
+  }
+
+  countSchedulesOfDepartment(departmentId: string): number {
+    return readCount(this.countSchedulesStatement.get(departmentId));
   }
 }
 

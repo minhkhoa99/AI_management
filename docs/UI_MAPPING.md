@@ -154,6 +154,21 @@ Quy tắc domain cần test: không tạo vòng lặp báo cáo; một ghế ch�
 
 Đã chốt ở Giai đoạn 3 (phần B): mã task dạng `T-<n>` (`tasks.sequence_number`, migration 007); tài liệu QA tải lên bằng `PUT /api/tasks/:id/attachments?fileName=` thân nhị phân, xoá bằng `DELETE /api/tasks/:id/attachments/:attachmentId`; `DELETE /api/tasks/:id` trả `202 { taskId, outcome }` (`deleted` ngay khi task chưa chạy hoặc đã xong, `cancelling` khi phải dừng agent, có ở phần C); task có thêm "Lệnh kiểm thử" cho điều kiện `tests_pass`. Phần C: mũi tên trên thẻ chuyển bước (lùi luôn được; tiến khi quy trình tắt luật "Không được bỏ qua bước"), `POST /api/tasks/:id/retries` ("Chạy lại"), nhật ký task cơ bản `GET /api/tasks/:id/events` (làm mới 2 giây khi task đang chạy; SSE ở Giai đoạn 4), chuông duyệt `GET /api/approvals?status=pending` + `POST /api/approvals/:id/decision`, ô tìm kiếm trên thanh trên cùng lọc bảng task theo tiêu đề, mã, người nhận. Thư mục cho phép chỉ thêm được qua hộp chọn thư mục (`POST /api/workspace/dir-picker`); `PATCH /api/settings` chỉ bỏ bớt thư mục và đổi số agent song song. Xoá phòng bị chặn khi còn task; xoá thành viên bị chặn khi còn task chưa xong.
 
+### 4.5b Tự động hoá `/automations`
+
+| Thành phần UI | API | Use case / module | GĐ |
+|---|---|---|---|
+| Danh sách lịch, mốc kế tiếp, 10 lần chạy gần nhất | `GET /api/schedules`, SSE `schedule.changed` | `ListSchedulesUseCase` · automation | sau 5 |
+| Tạo, sửa, xoá lịch | `POST /api/schedules`, `PUT`/`DELETE /api/schedules/:id` | `CreateScheduleUseCase`, `UpdateScheduleUseCase`, `DeleteScheduleUseCase` · automation | sau 5 |
+| Bật/tắt | `PATCH /api/schedules/:id/enabled` | `ToggleScheduleUseCase` · automation | sau 5 |
+| "Chạy thử" (không gửi) | `POST /api/schedules/:id/trials` | `RunScheduleNowUseCase` · automation | sau 5 |
+| Tab Hành động gửi: tạo, sửa, xoá (lưu trữ) | `GET`/`POST /api/delivery-actions`, `PUT`/`DELETE /api/delivery-actions/:id` | `ListDeliveryActionsUseCase`, `SaveDeliveryActionUseCase`, `DeleteDeliveryActionUseCase` · automation | sau 5 |
+| Xem nội dung một lần chạy, lịch sử của hành động | `GET /api/schedule-runs/:id/deliveries`, `GET /api/delivery-actions/:id/deliveries`, `GET /api/deliveries/:id/files/:field` | `ListDeliveriesUseCase`, `FindDeliveryFileUseCase` · automation | sau 5 |
+| Kết nối kênh YouTube | `POST /api/delivery-actions/:id/connection` (trả URL đăng nhập Google) | `ConnectYoutubeUseCase` · automation | sau 5 |
+| "Đã gửi rồi", "Gửi lại" | `POST /api/deliveries/:id/resolution` | `ResolveDeliveryUseCase` · automation | sau 5 |
+| "Chạy ngay" | `POST /api/schedules/:id/runs` (409 khi lần trước chưa xong) | `RunScheduleNowUseCase` · automation | sau 5 |
+| "Xem agent" | điều hướng `/monitor?agent=…&task=…` | — | sau 5 |
+
 ### 4.6 Theo dõi trực tiếp `/monitor?dept=&agent=&tab=`
 
 | Thành phần UI | API | Use case / module | GĐ |

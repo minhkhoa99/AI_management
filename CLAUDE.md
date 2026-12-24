@@ -9,6 +9,7 @@ Tài liệu gốc: `docs/IMPLEMENTATION_PLAN.md` (kiến trúc, dữ liệu, l�
 - Backend: NestJS + Fastify adapter. Frontend: Next.js `output: "export"` (HTML tĩnh, client components).
 - SQLite qua `node:sqlite`, SQL viết tay trong repository, migration đánh số. Không ORM.
 - `zod` (schema dùng chung trong `packages/contracts`), `pino` (log JSON), Vitest + SWC, esbuild.
+  `nodemailer` chỉ để gửi email của lịch (bundle vào server).
 - Styling: CSS thuần + CSS custom properties (token màu) + CSS Modules. Không Tailwind.
 - Font: `next/font/google` (self-host lúc build): Space Grotesk (tiêu đề), Be Vietnam Pro (nội dung).
 - Node: chỉ các bản LTS đã vá bảo mật mới nhất. Tối thiểu hiện tại: 22.23.4 / 24.22.1 / 26.12.1
@@ -165,8 +166,8 @@ Quy tắc chốt; Giai đoạn 2 làm sự kiện và hàm `reducesPermissions`,
   rồi shim npm `.cmd` trong cùng thư mục).
 - Spawn không qua shell; prompt đi qua stdin; huỷ = kill cả cây tiến trình. Model name không được bắt
   đầu bằng `-`.
-  Ngoại lệ duy nhất: lệnh kiểm thử và lệnh chạy giao diện (xem trước) của task do người dùng viết
-  chạy qua shell (không bao giờ là dữ liệu từ agent).
+  Ngoại lệ duy nhất: lệnh kiểm thử, lệnh chạy giao diện (xem trước) của task và lệnh gửi của hành động,
+  do người dùng viết, chạy qua shell (không bao giờ là dữ liệu từ agent).
 - Agent `edit_workspace` trên Claude Code được Bash/PowerShell trong worktree; luật chặn lệnh nguy
   hiểm và mạng vẫn áp dụng. Phiên duyệt của cấp trên luôn chỉ đọc.
 - Quyền mỗi lần chạy do agent quyết (`access_level`, `network_access`); cài đặt engine là trần.
@@ -191,6 +192,39 @@ Quy tắc chốt; Giai đoạn 2 làm sự kiện và hàm `reducesPermissions`,
   thô hay `accountId`.
 - Định dạng JSONL của CLI có contract test trên bản ghi thật đã làm sạch
   (`scripts/record-engine-streams.mjs`); CLI đổi định dạng thì ghi lại và chỉ sửa translator.
+
+## Lịch tự động (module automation)
+
+Thiết kế: `docs/superpowers/specs/2026-12-24-automation-design.md`.
+
+- Mỗi lần đến giờ tạo một task thường qua `CreateTaskUseCase`; task, lần chạy và mốc kế tiếp ghi trong một
+  transaction. Chạy trong vòng lặp của `TaskSchedulerLoop` (`addPassPreparation`), sau bước khôi phục.
+- Lỡ nhiều mốc chỉ chạy bù một lần; lần trước chưa kết thúc thì lần mới đợi (giữ `next_due_at`).
+- `tasks.review_policy`: `final_review` = xong việc phải chờ người dùng duyệt; `unattended` = không hỏi ai,
+  việc nhạy cảm bị từ chối (lần hai trong cùng bước thì `failed`), không bao giờ tự đồng ý.
+- Giữ worktree của 20 lần chạy gần nhất mỗi lịch; lần cũ hơn gỡ worktree, giữ task và nhánh.
+
+### Gửi kết quả (hành động)
+
+- Agent chỉ ghi `.aiteam-outbox/items.json`; nền tảng gửi theo hành động người dùng cấu hình (HTTP, SMTP,
+  lệnh). Agent không thấy bí mật, máy chủ hay lệnh. Orchestration chỉ biết việc này qua cổng `TaskOutbox`.
+- Nội dung chụp lại khi bước làm ra kết quả xong (`deliveries`, file chép ra thư mục dữ liệu); đó là thứ
+  được xem, duyệt và gửi. Bí mật chỉ được thay vào lúc gửi, và bị che trong `detail`.
+- Chống trùng: unique index một phần trên (hành động, khoá). `sending` ghi xuống đĩa trước khi gọi mạng;
+  không chắc đã gửi = `unknown`, chỉ người dùng xử lý. Không bao giờ tự gửi lại `unknown`; `trial` không
+  bao giờ gửi. Nháp của task `failed` được giữ để "Chạy lại" dùng tiếp.
+- YouTube (`docs/superpowers/specs/2026-12-24-youtube-action-design.md`): Google chuyển về một cổng tạm
+  ở `127.0.0.1` (state + PKCE, 5 phút, một lần), không về `/api`. Refresh token không bao giờ ra API. Trước
+  khối cuối thì lỗi nào cũng chắc chắn chưa có video; sau đó không xác nhận được thì `unknown`.
+- Lệnh gửi do người dùng viết nên chạy qua shell; dữ liệu agent chỉ đi qua stdin.
+- Log chỉ có id, trạng thái, mã lỗi: không nội dung, người nhận, phản hồi.
+
+### Dựng video
+
+- Skill mẫu "Dựng video" (`apps/server/src/modules/skills/domain/video-skill/`): agent viết HTML từng cảnh,
+  `render-video.skill.mjs` dựng mp4 bằng trình duyệt và ffmpeg có sẵn trên máy. Script được nhúng dạng chữ
+  vào bundle, chỉ agent chạy nó trong worktree; server không chạy. Không thêm thư viện cho việc này.
+- Giữ `--disable-gpu`: có GPU thì mỗi lần chụp mất 1 giây ở Chrome/Edge headless.
 
 ## Lệnh
 

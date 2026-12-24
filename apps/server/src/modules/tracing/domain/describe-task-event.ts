@@ -56,6 +56,10 @@ function describeEventText(event: DescribableTaskEvent): string {
       return `lưu mốc ${text('sha').slice(0, 7)} (${String(payload.fileCount ?? 0)} file)`;
     case 'gate_evaluated':
       return `điều kiện chuyển bước: ${payload.passed === true ? 'đạt' : 'không đạt'}${text('detail') === '' ? '' : ` – ${text('detail')}`}`;
+    case 'outbox_collected':
+      return `nội dung cần gửi: ${text('detail')}`;
+    case 'outbox_rejected':
+      return `nội dung cần gửi chưa hợp lệ: ${text('detail')}`;
     case 'review_started':
       return `cấp trên bắt đầu duyệt "${text('stepName')}"`;
     case 'review_finished':

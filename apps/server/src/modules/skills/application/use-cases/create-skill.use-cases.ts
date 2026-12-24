@@ -55,7 +55,13 @@ export class AddTemplateSkillUseCase {
     const name = this.skillCatalog.pickFreeName(departmentId, template.name);
     return this.skillCatalog.createSkillFromFiles({
       departmentId,
-      files: [manifestFile(name, template.description, template.body)],
+      files: [
+        manifestFile(name, template.description, template.body),
+        ...(template.files ?? []).map((file) => ({
+          path: file.path,
+          content: Buffer.from(file.text, 'utf8'),
+        })),
+      ],
       sourceKind: 'template',
       sourceUrl: null,
       fallbackName: name,

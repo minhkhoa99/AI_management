@@ -46,6 +46,13 @@ export class DeleteDepartmentUseCase {
         { code: 'DEPARTMENT_RECEIVES_HANDOFFS' },
       );
     }
+    const scheduleCount = this.workload.countSchedulesOfDepartment(departmentId);
+    if (scheduleCount > 0) {
+      throw new ConflictError(
+        `Phòng "${department.name}" còn ${scheduleCount} lịch tự động. Xoá các lịch trước.`,
+        { code: 'DEPARTMENT_HAS_SCHEDULES' },
+      );
+    }
     this.departmentRepository.deleteDepartment(departmentId);
   }
 }

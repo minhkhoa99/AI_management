@@ -12,12 +12,18 @@ export const SCHEDULER_INTERVAL_MS = 1_000;
 @Injectable()
 export class TaskSchedulerLoop implements OnApplicationShutdown {
   private timer: NodeJS.Timeout | undefined;
+  private readonly passPreparations: Array<() => Promise<void>> = [];
 
   constructor(
     private readonly scheduleTasksUseCase: ScheduleTasksUseCase,
     @Inject(APP_LOGGER) private readonly logger: AppLogger,
     @Inject(TASK_SCHEDULER_ENABLED) private readonly schedulingEnabled: boolean,
   ) {}
+
+  /** Work of another module before each pass (schedules create their due tasks). */
+  addPassPreparation(preparePass: () => Promise<void>): void {
+    this.passPreparations.push(preparePass);
+  }
 
   startTaskScheduling(): void {
     if (this.timer !== undefined || !this.schedulingEnabled) return;
@@ -33,6 +39,13 @@ export class TaskSchedulerLoop implements OnApplicationShutdown {
 
   /** Never rejects: a broken pass is logged and the next tick tries again. */
   private async runSchedulingPass(): Promise<void> {
+    for (const preparePass of this.passPreparations) {
+      try {
+        await preparePass();
+      } catch (error) {
+        this.logger.error({ err: error }, 'preparing the scheduling pass failed');
+      }
+    }
     try {
       await this.scheduleTasksUseCase.scheduleQueuedTasks();
     } catch (error) {

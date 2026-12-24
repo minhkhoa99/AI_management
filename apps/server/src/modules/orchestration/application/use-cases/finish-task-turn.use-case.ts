@@ -21,6 +21,7 @@ import {
 } from './quota-wait-planner';
 import { StepReviewLauncher } from './step-review-launcher';
 import { TaskCheckpoints } from './task-checkpoints';
+import { TaskOutboxGate } from './task-outbox-gate';
 import { TaskProgression } from './task-progression';
 import { TaskRemoval } from './task-removal';
 import { TaskRunRegistry } from './task-run-registry';
@@ -29,6 +30,7 @@ import { TaskSplitter } from './task-splitter';
 /** Retryable engine failures (rate limit, CLI not reachable) in a row before the task fails. */
 export const MAX_ENGINE_FAILURES = 3;
 const ENGINE_RETRY_BASE_DELAY_MS = 30_000;
+export const TRIAL_SKIPS_USER = 'Chạy thử: bỏ qua phần chờ bạn duyệt.';
 
 /**
  * Called by the supervisor when an agent turn ended (never throws into it): saves a checkpoint,
@@ -50,6 +52,7 @@ export class FinishTaskTurnUseCase {
     private readonly taskRemoval: TaskRemoval,
     private readonly taskSplitter: TaskSplitter,
     private readonly quotaWaitPlanner: QuotaWaitPlanner,
+    private readonly outboxGate: TaskOutboxGate,
   ) {}
 
   async finishTaskTurn(taskId: string, terminal: TerminalEngineEvent): Promise<void> {
@@ -128,6 +131,11 @@ export class FinishTaskTurnUseCase {
     if (this.taskSplitter.splitTaskIfRequested(task, report, state.assigneeAgentId ?? '')) {
       return;
     }
+    if (report.outcome === 'needs_approval' && task.reviewPolicy === 'unattended') {
+      this.declineSensitiveWork(task, report);
+      this.taskRepository.updateTask(task);
+      return;
+    }
     if (report.outcome === 'needs_approval') {
       this.approvalRequests.requestApproval(task, {
         kind: 'sensitive_action',
@@ -140,21 +148,91 @@ export class FinishTaskTurnUseCase {
       this.taskRepository.updateTask(task);
       return;
     }
+    const judgedTask =
+      report.outcome === 'fail' ? task : await this.takeOutbox(task, workDirectory);
+    if (judgedTask === null) return;
     if (step === undefined) {
       this.progression.applyGateResult(
-        task,
+        judgedTask,
         report.outcome !== 'fail',
         failureFeedback(report),
         'agent_failure',
       );
-      this.taskRepository.updateTask(task);
+      this.taskRepository.updateTask(judgedTask);
       return;
     }
-    await this.evaluateStepGate(task, step, report, {
+    await this.evaluateStepGate(judgedTask, step, report, {
       agentId: state.assigneeAgentId ?? '',
       name: agentName,
       workDirectory: workDirectory ?? state.worktreePath ?? '',
     });
+  }
+
+  /**
+   * What a scheduled task sends, copied before the step is judged. Returns the task to go on
+   * with, or null when the turn ends here. Copying may take a while (a video): the task counts as
+   * running meanwhile, so no other turn starts in its worktree.
+   */
+  private async takeOutbox(task: Task, workDirectory: string | null): Promise<Task | null> {
+    if (!this.outboxGate.collectsAfterTurn(task)) return task;
+    this.taskRepository.updateTask(task);
+    this.runRegistry.reserveRun(task.id, null, 'outbox', workDirectory);
+    const result = await this.outboxGate.collectAfterTurn(task, workDirectory);
+    const stopReason = this.runRegistry.releaseRun(task.id);
+    const current = this.taskRepository.findTaskById(task.id);
+    if (current === undefined) return null;
+    if (stopReason === 'delete') {
+      await this.taskRemoval.removeTask(current);
+      return null;
+    }
+    if (stopReason === 'pause') {
+      current.pause();
+      this.recordEvent(current, 'task_paused', {});
+      this.taskRepository.updateTask(current);
+      return null;
+    }
+    if (result === null) return current;
+    if (result.accepted) {
+      this.recordEvent(current, 'outbox_collected', { detail: result.detail });
+      return current;
+    }
+    this.recordEvent(current, 'outbox_rejected', { detail: result.problem });
+    if (result.givesUp) {
+      const reason = `Nội dung cần gửi vẫn chưa hợp lệ: ${result.problem}`;
+      this.recordEvent(current, 'task_failed', { detail: reason, stepId: current.currentStepId });
+      current.fail(reason);
+    } else {
+      const state = current.toState();
+      current.addFeedback(`Nội dung cần gửi chưa hợp lệ, sửa rồi báo xong lại: ${result.problem}`);
+      current.requeue({
+        stepId: state.currentStepId,
+        retriesUsed: state.stepAttempt,
+        note: 'Nội dung cần gửi chưa hợp lệ: agent sửa lại.',
+      });
+    }
+    this.taskRepository.updateTask(current);
+    return null;
+  }
+
+  /** Unattended task: never approved by the platform; asking again on the same step ends it. */
+  private declineSensitiveWork(task: Task, report: AgentReport): void {
+    const request = report.approvalRequest ?? report.summary;
+    this.recordEvent(task, 'approval_decided', {
+      approved: false,
+      note: 'Task chạy tự động nên việc nhạy cảm bị từ chối.',
+      approvalKind: 'sensitive_action',
+    });
+    if (!task.declineSensitiveWork()) {
+      const reason = `Agent vẫn cần duyệt việc nhạy cảm, mà task chạy tự động: ${request}`;
+      this.recordEvent(task, 'task_failed', { detail: reason, stepId: task.currentStepId });
+      task.fail(reason);
+      return;
+    }
+    const state = task.toState();
+    task.addFeedback(
+      `Việc nhạy cảm bạn xin đã bị TỪ CHỐI vì task chạy tự động, không có người duyệt: ${request}. Bỏ việc đó, hoàn thành phần còn lại và ghi rõ việc đã bỏ qua trong summary.`,
+    );
+    task.requeue({ stepId: state.currentStepId, retriesUsed: state.stepAttempt });
   }
 
   private async evaluateStepGate(
@@ -199,6 +277,10 @@ export class FinishTaskTurnUseCase {
         );
         return;
       case 'user_approval':
+        if (task.isTrial) {
+          this.applyGate(task, step, true, null, null, TRIAL_SKIPS_USER);
+          return;
+        }
         this.approvalRequests.requestApproval(task, {
           kind: 'step_gate',
           summary: `Bước "${step.name}": chờ bạn duyệt`,

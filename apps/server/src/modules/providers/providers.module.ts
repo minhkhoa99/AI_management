@@ -175,6 +175,12 @@ import { ProviderConnectionsController } from './presentation/controllers/provid
     { provide: ONE_SHOT_AGENT_RUNNER, useClass: AskAgentOnceUseCase },
   ],
   // Orchestration starts task sessions (and one-shot AI questions) through these.
-  exports: [AGENT_ENGINE_RESOLVER, AGENT_RUN_PREPARER, ENGINE_QUOTA_GATEWAY, ONE_SHOT_AGENT_RUNNER],
+  exports: [
+    AGENT_ENGINE_RESOLVER,
+    AGENT_RUN_PREPARER,
+    ENGINE_QUOTA_GATEWAY,
+    ONE_SHOT_AGENT_RUNNER,
+    SECRET_VAULT,
+  ],
 })
 export class ProvidersModule {}

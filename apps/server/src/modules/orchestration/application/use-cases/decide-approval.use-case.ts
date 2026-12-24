@@ -17,6 +17,7 @@ import { TaskProgression } from './task-progression';
 
 /**
  * The user's answer. A step gate: approved passes the step, rejected fails it (on_fail rules).
+ * Final review of a scheduled task: approved finishes it, rejected sends it back for rework.
  * Sensitive work: approved lets the same agent continue its session; rejected fails the step.
  */
 @Injectable()
@@ -57,7 +58,17 @@ export class DecideApprovalUseCase {
       kind: 'approval_decided',
       payload: { approved, note, approvalKind: approval.kind },
     });
-    if (approval.kind === 'sensitive_action' && approved) {
+    if (approval.kind === 'final_review') {
+      if (approved) {
+        this.progression.acceptFinalReview(task);
+      } else {
+        this.progression.returnForRework(
+          task,
+          `Người dùng chưa duyệt kết quả, cần làm lại.${noteText}`,
+          note !== null,
+        );
+      }
+    } else if (approval.kind === 'sensitive_action' && approved) {
       const state = task.toState();
       task.addFeedback(
         `Người dùng đã DUYỆT việc bạn xin: ${approval.detail.request}${noteText} Hãy làm tiếp và hoàn thành phần việc.`,
@@ -73,6 +84,7 @@ export class DecideApprovalUseCase {
         approved,
         approved ? null : reason,
         approval.kind === 'step_gate' && note !== null ? 'user_review' : null,
+        true,
       );
     }
     this.taskRepository.updateTask(task);

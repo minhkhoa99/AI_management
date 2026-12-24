@@ -47,7 +47,15 @@ const workflow = Workflow.restore({
 });
 
 function setUp(parent?: Task) {
-  const eventLog = { recordTaskEvent: vi.fn() };
+  const eventLog = {
+    recordTaskEvent: vi.fn(),
+    listStepReports: () => [{ agentId: 'agent-1', agentName: 'Dev', summary: 'Đã làm xong' }],
+  };
+  const approvalRequests = {
+    requestApproval: vi.fn((task: Task, input: { summary: string }) =>
+      task.waitForApproval(input.summary),
+    ),
+  };
   const knowledge = { recordLesson: vi.fn() };
   const logger = { warn: vi.fn() };
   const progression = new TaskProgression(
@@ -56,8 +64,9 @@ function setUp(parent?: Task) {
     eventLog as never,
     knowledge as never,
     logger as never,
+    approvalRequests as never,
   );
-  return { eventLog, knowledge, logger, progression };
+  return { approvalRequests, eventLog, knowledge, logger, progression };
 }
 
 function taskOn(stepId: string): Task {
@@ -213,5 +222,65 @@ describe('TaskProgression.applyGateResult', () => {
       'lesson not recorded',
     );
     expect(JSON.stringify(logger.warn.mock.calls)).not.toContain('Bí mật');
+  });
+
+  describe('final review of a scheduled task', () => {
+    const scheduled = (stepId: string) =>
+      Task.restore({ ...taskOn(stepId).toState(), reviewPolicy: 'final_review' });
+
+    it('asks the user instead of finishing, then finishes or goes back to the output step', () => {
+      const { approvalRequests, eventLog, progression } = setUp();
+      const task = scheduled('approve');
+
+      progression.applyGateResult(task, true, null);
+
+      expect(task.status).toBe('waiting_approval');
+      expect(approvalRequests.requestApproval).toHaveBeenCalledWith(
+        task,
+        expect.objectContaining({ kind: 'final_review', request: 'Đã làm xong' }),
+      );
+      expect(eventLog.recordTaskEvent).not.toHaveBeenCalled();
+
+      const rejected = Task.restore({ ...task.toState(), outputStepId: 'build' });
+      progression.returnForRework(rejected, 'Sửa tiêu đề', true);
+      expect(rejected.toState()).toMatchObject({
+        status: 'queued',
+        currentStepId: 'build',
+        pendingFeedback: 'Sửa tiêu đề',
+      });
+
+      progression.acceptFinalReview(task);
+      expect(task.status).toBe('succeeded');
+    });
+
+    it('does not ask twice when the user passed the last step', () => {
+      const { approvalRequests, progression } = setUp();
+      const task = scheduled('approve');
+      progression.applyGateResult(task, true, null, null, true);
+      expect(task.status).toBe('succeeded');
+      expect(approvalRequests.requestApproval).not.toHaveBeenCalled();
+    });
+
+    it('allows one declined request again after the task succeeded', () => {
+      const task = taskOn('approve');
+      expect(task.declineSensitiveWork()).toBe(true);
+      expect(task.declineSensitiveWork()).toBe(false);
+      task.succeed();
+      expect(task.declineSensitiveWork()).toBe(true);
+    });
+
+    it('lets subtasks inherit "unattended" only', () => {
+      const split = (policy: 'final_review' | 'unattended') =>
+        Task.createSubtask({
+          id: 'child',
+          sequenceNumber: 2,
+          parent: { ...taskOn('build').toState(), reviewPolicy: policy },
+          title: 'Con',
+          description: '',
+          assigneeAgentId: 'agent-1',
+        }).reviewPolicy;
+      expect(split('unattended')).toBe('unattended');
+      expect(split('final_review')).toBeNull();
+    });
   });
 });

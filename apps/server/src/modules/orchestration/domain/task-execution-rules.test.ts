@@ -218,7 +218,21 @@ describe('buildStepPrompt', () => {
     skills: [],
     knowledge: null,
     canUseNetwork: false,
+    outbox: null,
+    unattended: false,
   };
+
+  it('tells an unattended agent to leave sensitive work out instead of asking', () => {
+    const prompt = buildStepPrompt({
+      ...base,
+      step: null,
+      sensitiveActionsNeedApproval: true,
+      canEditWorkspace: true,
+      unattended: true,
+    });
+    expect(prompt).toContain('KHÔNG có người duyệt');
+    expect(prompt).not.toContain('mô tả việc định làm trong approvalRequest');
+  });
 
   it('states the step duty, previous results, feedback, rules and the report format', () => {
     const prompt = buildStepPrompt({

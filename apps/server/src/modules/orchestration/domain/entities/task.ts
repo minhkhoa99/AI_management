@@ -5,6 +5,7 @@ import {
   type AccessLevel,
   type AgentProvider,
   type TaskPriority,
+  type TaskReviewPolicy,
   type TaskStatus,
 } from '@aiteam/contracts';
 import { DisplayName } from '../../../../shared/domain/display-name';
@@ -56,6 +57,14 @@ export interface TaskState {
   handoffTaskId: string | null;
   /** Root of the repository the worktree belongs to: the knowledge key (index, lessons). */
   repositoryRoot: string | null;
+  /** How a scheduled task ends; null: created by hand, only its workflow decides. */
+  reviewPolicy: TaskReviewPolicy | null;
+  /** Workflow step a rejected final review goes back to; null: chooseOutputStep decides. */
+  outputStepId: string | null;
+  /** Unattended task: sensitive work was already declined once on the current step. */
+  sensitiveDeclined: boolean;
+  /** "Chạy thử" of a schedule: steps waiting for the user pass by themselves. */
+  isTrial: boolean;
 }
 
 export interface TaskContent {
@@ -84,6 +93,9 @@ export class Task {
       workflowId: string | null;
       assigneeAgentId: string;
       workingDirectory: string | null;
+      reviewPolicy?: TaskReviewPolicy | null;
+      outputStepId?: string | null;
+      isTrial?: boolean;
     },
   ): Task {
     return new Task({
@@ -114,6 +126,10 @@ export class Task {
       reviewPending: false,
       handoffTaskId: null,
       repositoryRoot: null,
+      reviewPolicy: input.reviewPolicy ?? null,
+      outputStepId: input.outputStepId ?? null,
+      sensitiveDeclined: false,
+      isTrial: input.isTrial ?? false,
     });
   }
 
@@ -142,6 +158,8 @@ export class Task {
       workingDirectory: input.parent.workingDirectory,
       testCommand: null,
       previewCommand: input.parent.previewCommand,
+      reviewPolicy: inheritReviewPolicy(input.parent),
+      isTrial: input.parent.isTrial,
     });
     subtask.state.parentTaskId = input.parent.id;
     return subtask;
@@ -173,6 +191,8 @@ export class Task {
       workingDirectory: input.parent.workingDirectory,
       testCommand: input.parent.testCommand,
       previewCommand: input.parent.previewCommand,
+      reviewPolicy: inheritReviewPolicy(input.parent),
+      isTrial: input.parent.isTrial,
     });
     child.state.parentTaskId = input.parent.id;
     return child;
@@ -209,6 +229,14 @@ export class Task {
 
   get handoffTaskId(): string | null {
     return this.state.handoffTaskId;
+  }
+
+  get reviewPolicy(): TaskReviewPolicy | null {
+    return this.state.reviewPolicy;
+  }
+
+  get isTrial(): boolean {
+    return this.state.isTrial;
   }
 
   get isSubtask(): boolean {
@@ -326,6 +354,7 @@ export class Task {
   }): void {
     this.state.status = 'queued';
     this.state.reviewPending = false;
+    if (input.stepId !== this.state.currentStepId) this.state.sensitiveDeclined = false;
     this.state.currentStepId = input.stepId;
     this.state.stepAttempt = input.retriesUsed;
     this.state.runAfter = input.runAfter ?? null;
@@ -358,8 +387,8 @@ export class Task {
     return pending;
   }
 
-  /** The reopened review runs: the task is busy again, on the same step and worker. */
-  startPendingReview(): void {
+  /** Busy again on the same step and worker, without a new agent turn (e.g. a reopened review). */
+  resumeBusyWork(): void {
     this.state.status = 'running';
     this.state.runAfter = null;
     this.state.statusNote = null;
@@ -414,13 +443,30 @@ export class Task {
 
   succeed(): void {
     this.state.status = 'succeeded';
+    this.state.sensitiveDeclined = false;
     this.state.reviewPending = false;
     this.state.statusNote = null;
     this.state.pendingFeedback = null;
   }
 
+  /**
+   * Nobody is there to approve sensitive work: the agent is told no, once per step. Returns false
+   * when it was already told on this step (the task cannot go on without a person).
+   */
+  declineSensitiveWork(): boolean {
+    if (this.state.sensitiveDeclined) return false;
+    this.state.sensitiveDeclined = true;
+    return true;
+  }
+
+  /** The worktree was removed to free disk space; the branch keeps the work. */
+  forgetWorktree(): void {
+    this.state.worktreePath = null;
+  }
+
   fail(note: string): void {
     this.state.status = 'failed';
+    this.state.sensitiveDeclined = false;
     this.state.reviewPending = false;
     this.state.statusNote = note;
   }
@@ -448,6 +494,11 @@ export class Task {
       });
     }
   }
+}
+
+/** Nobody attends the pieces of an unattended task either; a final review is for the whole task. */
+function inheritReviewPolicy(parent: TaskState): TaskReviewPolicy | null {
+  return parent.reviewPolicy === 'unattended' ? 'unattended' : null;
 }
 
 function parseTaskTitle(rawTitle: string): string {

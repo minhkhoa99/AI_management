@@ -64,6 +64,29 @@ export const WORKFLOW_TEMPLATES: readonly WorkflowTemplate[] = [
     ],
   },
   {
+    // The agent of "Dựng video" needs the skill of the same name. No step waits for the user:
+    // a schedule decides that ("Chờ tôi duyệt").
+    id: 'video',
+    label: 'Sản xuất video',
+    steps: [
+      step(
+        'Kịch bản',
+        'manager',
+        'auto',
+        STOP,
+        'Ý chính, đối tượng, lời đọc chia theo cảnh, nguồn của số liệu',
+      ),
+      step('Dựng video', 'writer', 'auto', retry(2), 'File mp4 và ảnh xem nhanh các cảnh'),
+      step(
+        'Kiểm tra video',
+        'qc',
+        'qc_pass',
+        returnTo(1),
+        'Lời đọc đúng kịch bản, chữ đọc được, không sai sự thật, đúng thời lượng',
+      ),
+    ],
+  },
+  {
     id: 'hotfix',
     label: 'Sửa lỗi khẩn',
     steps: [

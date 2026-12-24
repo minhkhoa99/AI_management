@@ -32,6 +32,7 @@ import type {
   TaskWorkspace,
   WorkspaceFile,
 } from '../../application/ports/task-execution.ports';
+import { OUTBOX_FOLDER } from '../../application/ports/task-outbox.port';
 import { resolveInsideWorktree } from '../../domain/workspace-paths';
 
 const GIT_TIMEOUT_MS = 120_000;
@@ -220,8 +221,21 @@ export class GitTaskWorkspace implements TaskWorkspace {
     return KNOWLEDGE_FOLDER;
   }
 
+  async prepareOutboxFolder(
+    worktreePath: string,
+    agentDirectory: string,
+    options: { clear: boolean },
+  ): Promise<void> {
+    const outboxDirectory = path.join(agentDirectory, OUTBOX_FOLDER);
+    removeUnlessRealEntry(outboxDirectory, 'directory');
+    if (options.clear) rmSync(outboxDirectory, { recursive: true, force: true });
+    mkdirSync(outboxDirectory, { recursive: true });
+    await this.excludeFromGit(worktreePath, OUTBOX_FOLDER);
+  }
+
   async saveCheckpoint(worktreePath: string, message: string): Promise<SavedCheckpoint | null> {
-    if (!existsSync(worktreePath)) return null;
+    // Without .git (a removal that stopped halfway) there is nothing left to commit to.
+    if (!existsSync(path.join(worktreePath, '.git'))) return null;
     // Changes to files the project already tracks are always saved, whatever their name. No
     // pathspec: `-u -- .` fails when nothing is tracked yet, and git runs from the worktree root.
     await this.runGit(worktreePath, ['add', '-u']);
@@ -303,7 +317,10 @@ export class GitTaskWorkspace implements TaskWorkspace {
   }
 
   async removeTaskWorkspace(worktreePath: string): Promise<void> {
-    if (!existsSync(worktreePath)) return;
+    if (!existsSync(path.join(worktreePath, '.git'))) {
+      rmSync(worktreePath, { recursive: true, force: true, maxRetries: 3 });
+      return;
+    }
     // Run from the main repository: on Windows git cannot delete a folder it is running in.
     const commonDirectory = (
       await this.runGit(worktreePath, ['rev-parse', '--path-format=absolute', '--git-common-dir'])

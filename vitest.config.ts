@@ -1,11 +1,12 @@
 import swc from 'unplugin-swc';
 import { defineConfig, type Plugin } from 'vitest/config';
 
-/** Imports `.sql` files as their text, like the esbuild `text` loader used for the bundle. */
-const sqlAsTextPlugin: Plugin = {
-  name: 'sql-as-text',
+/** Imports `.sql` files and scripts of skills as their text, like the esbuild `text` loader used for the bundle. */
+const filesAsTextPlugin: Plugin = {
+  name: 'files-as-text',
+  enforce: 'pre',
   transform(sourceText, moduleId) {
-    return moduleId.endsWith('.sql')
+    return /\.(sql|skill\.mjs)$/.test(moduleId)
       ? { code: `export default ${JSON.stringify(sourceText)};`, map: null }
       : undefined;
   },
@@ -13,7 +14,7 @@ const sqlAsTextPlugin: Plugin = {
 
 export default defineConfig({
   plugins: [
-    sqlAsTextPlugin,
+    filesAsTextPlugin,
     // SWC emits decorator metadata, which NestJS dependency injection needs (esbuild does not).
     swc.vite({
       tsconfigFile: false,

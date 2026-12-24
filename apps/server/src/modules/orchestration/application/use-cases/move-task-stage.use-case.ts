@@ -59,7 +59,7 @@ export class MoveTaskStageUseCase {
       }
       const current = route.steps[index];
       task.requeue({ stepId: current?.id ?? null, retriesUsed: 0 });
-      this.progression.applyGateResult(task, true, null);
+      this.progression.applyGateResult(task, true, null, null, true);
     }
     this.eventLog.recordTaskEvent({
       taskId,

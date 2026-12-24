@@ -14,6 +14,8 @@ export const LIVE_UPDATE_TYPES = [
   'approval.changed',
   /** The usage limits of a local engine were just re-read. */
   'engine_quota.changed',
+  /** A schedule was saved, ran, or could not create its task. */
+  'schedule.changed',
 ] as const;
 export type LiveUpdateType = (typeof LIVE_UPDATE_TYPES)[number];
 

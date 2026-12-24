@@ -192,14 +192,21 @@ export class DepartmentHandoff {
     return 'technical';
   }
 
-  /** "Không đạt" verdicts returned for `stepId` since the user last retried the task. */
+  /** "Không đạt" verdicts returned for `stepId` since the user last retried the task or rejected its result. */
   private countRejectedRounds(taskId: string, stepId: string): number {
     let rejected = 0;
     for (const event of this.eventLog.listTaskEventsOfKinds(taskId, [
       'handoff_returned',
       'task_retried',
+      'approval_decided',
     ])) {
       if (event.kind === 'task_retried') break;
+      if (event.kind === 'approval_decided') {
+        // The user sent the finished work back: a new round of work, without a limit.
+        if (event.payload.approvalKind === 'final_review' && event.payload.approved === false)
+          break;
+        continue;
+      }
       if (event.payload.stepId === stepId && event.payload.verdict === 'rejected') rejected += 1;
     }
     return rejected;

@@ -1,9 +1,13 @@
+import { VIDEO_SKILL } from './video-skill/video-skill';
+
 /** A built-in skill a department can add with one click, then edit. */
 export interface SkillTemplateDefinition {
   id: string;
   name: string;
   description: string;
   body: string;
+  /** Files beside SKILL.md. */
+  files?: ReadonlyArray<{ path: string; text: string }>;
 }
 
 export const SKILL_TEMPLATES: readonly SkillTemplateDefinition[] = [
@@ -79,4 +83,5 @@ Với mỗi endpoint:
 
 Giữ tài liệu cạnh code (README hoặc docs/) và cập nhật cùng commit với thay đổi.`,
   },
+  VIDEO_SKILL,
 ];

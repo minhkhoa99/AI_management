@@ -178,7 +178,7 @@ export const workflowSchema = z.object({
 export type Workflow = z.infer<typeof workflowSchema>;
 export const workflowListSchema = z.array(workflowSchema);
 
-export const WORKFLOW_TEMPLATE_IDS = ['software', 'content', 'hotfix', 'ticket'] as const;
+export const WORKFLOW_TEMPLATE_IDS = ['software', 'content', 'video', 'hotfix', 'ticket'] as const;
 export const workflowTemplateIdSchema = z.enum(WORKFLOW_TEMPLATE_IDS);
 export type WorkflowTemplateId = z.infer<typeof workflowTemplateIdSchema>;
 

@@ -15,6 +15,9 @@ import antigravityEngineSql from './013_antigravity_engine.sql';
 import taskReviewPendingSql from './014_task_review_pending.sql';
 import departmentHandoffSql from './015_department_handoff.sql';
 import knowledgeSql from './016_knowledge.sql';
+import schedulesSql from './017_schedules.sql';
+import deliveriesSql from './018_deliveries.sql';
+import youtubeActionSql from './019_youtube_action.sql';
 
 /** Every schema migration, in ascending version order. Append only; never edit a released one. */
 export const ALL_MIGRATIONS: readonly SqlMigration[] = [
@@ -59,4 +62,7 @@ export const ALL_MIGRATIONS: readonly SqlMigration[] = [
     rebuildsTables: true,
   },
   { version: 16, name: 'knowledge', sql: knowledgeSql },
+  { version: 17, name: 'schedules', sql: schedulesSql, rebuildsTables: true },
+  { version: 18, name: 'deliveries', sql: deliveriesSql },
+  { version: 19, name: 'youtube-action', sql: youtubeActionSql, rebuildsTables: true },
 ];
