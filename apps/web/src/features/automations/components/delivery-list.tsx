@@ -1,5 +1,6 @@
 'use client';
 
+import { Fragment } from 'react';
 import type { Delivery } from '@aiteam/contracts';
 import { useApiQuery } from '../../../shared/api/use-api-query';
 import { useEventStream } from '../../../shared/api/use-event-stream';
@@ -54,9 +55,19 @@ function DeliveryItem({ delivery }: { delivery: Delivery }) {
         ))}
       </dl>
       {delivery.files.map((file) => (
-        <a key={file.field} href={buildDeliveryFileUrl(delivery.id, file.field)} download>
-          {file.fileName} ({Math.max(1, Math.round(file.size / 1024))} KB)
-        </a>
+        <Fragment key={file.field}>
+          {/\.(mp4|m4v|mov|webm|mkv)$/i.test(file.fileName) && (
+            <video
+              controls
+              preload="metadata"
+              className={styles.video}
+              src={buildDeliveryFileUrl(delivery.id, file.field)}
+            />
+          )}
+          <a href={buildDeliveryFileUrl(delivery.id, file.field)} download>
+            {file.fileName} ({Math.max(1, Math.round(file.size / 1024))} KB)
+          </a>
+        </Fragment>
       ))}
       {delivery.detail !== null && <span className={styles.mutedText}>{delivery.detail}</span>}
       {delivery.retryAfter !== null && (

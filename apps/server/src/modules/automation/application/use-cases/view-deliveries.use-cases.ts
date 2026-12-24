@@ -122,6 +122,12 @@ export class FindDeliveryFileUseCase {
   }
 }
 
+const PRIVACY_LABELS = {
+  private: 'Riêng tư',
+  unlisted: 'Không công khai (ai có link đều xem được)',
+  public: 'Công khai',
+} as const;
+
 function describeMessage(
   { rendered, texts }: DeliveryRecord,
   { config }: DeliveryActionState,
@@ -150,6 +156,16 @@ function describeMessage(
             mask(name, fileField === null ? value : `[file ${fileField}]`),
           )
         : []),
+    ];
+  }
+  if (rendered.kind === 'youtube') {
+    return [
+      mask('Tiêu đề', rendered.title),
+      mask('Mô tả', rendered.description),
+      mask('Thẻ', rendered.tags.join(', ')),
+      mask('Hiển thị', PRIVACY_LABELS[rendered.privacyStatus]),
+      mask('Khai báo nội dung AI', rendered.containsSyntheticMedia ? 'Có' : 'Không'),
+      mask('Dành cho trẻ em', rendered.madeForKids ? 'Có' : 'Không'),
     ];
   }
   return [

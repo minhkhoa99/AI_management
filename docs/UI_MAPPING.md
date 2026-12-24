@@ -164,6 +164,7 @@ Quy tắc domain cần test: không tạo vòng lặp báo cáo; một ghế ch�
 | "Chạy thử" (không gửi) | `POST /api/schedules/:id/trials` | `RunScheduleNowUseCase` · automation | sau 5 |
 | Tab Hành động gửi: tạo, sửa, xoá (lưu trữ) | `GET`/`POST /api/delivery-actions`, `PUT`/`DELETE /api/delivery-actions/:id` | `ListDeliveryActionsUseCase`, `SaveDeliveryActionUseCase`, `DeleteDeliveryActionUseCase` · automation | sau 5 |
 | Xem nội dung một lần chạy, lịch sử của hành động | `GET /api/schedule-runs/:id/deliveries`, `GET /api/delivery-actions/:id/deliveries`, `GET /api/deliveries/:id/files/:field` | `ListDeliveriesUseCase`, `FindDeliveryFileUseCase` · automation | sau 5 |
+| Kết nối kênh YouTube | `POST /api/delivery-actions/:id/connection` (trả URL đăng nhập Google) | `ConnectYoutubeUseCase` · automation | sau 5 |
 | "Đã gửi rồi", "Gửi lại" | `POST /api/deliveries/:id/resolution` | `ResolveDeliveryUseCase` · automation | sau 5 |
 | "Chạy ngay" | `POST /api/schedules/:id/runs` (409 khi lần trước chưa xong) | `RunScheduleNowUseCase` · automation | sau 5 |
 | "Xem agent" | điều hướng `/monitor?agent=…&task=…` | — | sau 5 |

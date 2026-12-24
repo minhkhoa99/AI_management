@@ -28,6 +28,7 @@ export function AutomationsScreen() {
   useEventStream('/api/stream/workspace', (updates) => {
     if (updates.some(({ type }) => type === 'schedule.changed' || type === 'task.changed')) {
       schedules.reload();
+      actions.reload();
     }
   });
 

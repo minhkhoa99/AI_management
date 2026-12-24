@@ -41,6 +41,12 @@ export const deliveryFieldSchema = z
   .strict();
 export type DeliveryField = z.infer<typeof deliveryFieldSchema>;
 
+/** The video of an upload action has its own limit. */
+export const DELIVERY_VIDEO_MAX_BYTES = 2 * 1024 * 1024 * 1024;
+/** Secrets of a YouTube action. The second is stored by signing in, never typed or shown. */
+export const YOUTUBE_CLIENT_SECRET = 'client_secret';
+export const YOUTUBE_REFRESH_TOKEN = 'refresh_token';
+
 const LOOPBACK_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 export const isLoopbackHost = (hostname: string) => LOOPBACK_HOSTNAMES.has(hostname);
 
@@ -161,7 +167,29 @@ export const deliveryActionConfigSchema = z.discriminatedUnion('kind', [
       command: z.string().trim().min(1, 'Nhập lệnh').max(1_000),
     })
     .strict(),
+  z
+    .object({
+      kind: z.literal('youtube'),
+      clientId: z
+        .string()
+        .trim()
+        .regex(
+          /^[\w.-]{1,200}\.apps\.googleusercontent\.com$/,
+          'Client ID của Google không hợp lệ',
+        ),
+      /** The file field that holds the video. */
+      videoField: identifierSchema,
+      title: z.string().trim().min(1, 'Nhập mẫu tiêu đề').max(500),
+      description: z.string().max(5_000),
+      /** Comma separated. */
+      tags: z.string().max(1_000),
+      privacyStatus: z.enum(['private', 'unlisted', 'public']),
+      containsSyntheticMedia: z.boolean(),
+      madeForKids: z.boolean(),
+    })
+    .strict(),
 ]);
+export type YoutubeActionConfig = Extract<DeliveryActionConfig, { kind: 'youtube' }>;
 export type DeliveryActionConfig = z.infer<typeof deliveryActionConfigSchema>;
 export type HttpActionConfig = Extract<DeliveryActionConfig, { kind: 'http' }>;
 export type EmailActionConfig = Extract<DeliveryActionConfig, { kind: 'email' }>;
@@ -178,6 +206,8 @@ function listTextTemplates(config: DeliveryActionConfig): string[] {
       ];
     case 'email':
       return [config.to, config.subject, config.body];
+    case 'youtube':
+      return [config.title, config.description, config.tags];
     case 'command':
       return [];
   }
@@ -228,8 +258,8 @@ export const saveDeliveryActionRequestSchema = z
     const assertKnown = (template: string, allowsFile: boolean) => {
       for (const name of listPlaceholders(template)) {
         if (name.startsWith(SECRET_PREFIX)) {
-          if (request.config.kind === 'email') {
-            refuse('config', 'Mẫu email không được chứa bí mật');
+          if (request.config.kind === 'email' || request.config.kind === 'youtube') {
+            refuse('config', 'Mẫu nội dung không được chứa bí mật');
           } else if (!secretNames.has(name.slice(SECRET_PREFIX.length))) {
             refuse('config', `Chưa khai báo bí mật cho {{${name}}}`);
           }
@@ -244,6 +274,16 @@ export const saveDeliveryActionRequestSchema = z
     if (request.config.kind === 'http' && request.config.body.kind === 'multipart') {
       for (const { value } of request.config.body.fields) {
         assertKnown(value, /^\{\{[^{}]*\}\}$/.test(value.trim()));
+      }
+    }
+    if (request.config.kind === 'youtube') {
+      const { videoField } = request.config;
+      const files = request.fields.filter((field) => field.kind === 'file');
+      if (files.length !== 1 || files[0]?.name !== videoField || !files[0].required) {
+        refuse('fields', 'Hành động YouTube cần đúng một trường file bắt buộc: video');
+      }
+      if ([...secretNames].join() !== YOUTUBE_CLIENT_SECRET) {
+        refuse('secrets', 'Nhập Client secret của Google');
       }
     }
     if (
@@ -264,11 +304,17 @@ export const deliveryActionSchema = z.object({
   /** Something was sent already: the duplicate key can no longer change. */
   dedupeLocked: z.boolean(),
   secrets: z.array(z.object({ name: z.string(), hint: z.string().nullable() })),
+  /** YouTube: the connected channel; null: not connected (or another kind). */
+  accountLabel: z.string().nullable(),
   /** Titles of the schedules that send through it. */
   usedBy: z.array(z.string()),
 });
 export type DeliveryAction = z.infer<typeof deliveryActionSchema>;
 export const deliveryActionListSchema = z.array(deliveryActionSchema);
+
+/** Page of Google to open to connect a channel. */
+export const connectionStartSchema = z.object({ signInUrl: z.string().url() });
+export type ConnectionStart = z.infer<typeof connectionStartSchema>;
 
 /** What a schedule sends when its task succeeds. */
 export const scheduleDeliverySchema = z

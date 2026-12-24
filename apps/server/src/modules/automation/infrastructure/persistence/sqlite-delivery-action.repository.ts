@@ -12,11 +12,12 @@ interface ActionRow {
   fields_json: string;
   dedupe_fields_json: string;
   secrets_json: string;
+  account_label: string | null;
   archived_at: string | null;
 }
 
 const ACTION_COLUMNS =
-  'id, name, config_json, fields_json, dedupe_fields_json, secrets_json, archived_at';
+  'id, name, config_json, fields_json, dedupe_fields_json, secrets_json, account_label, archived_at';
 
 @Injectable()
 export class SqliteDeliveryActionRepository implements DeliveryActionRepository {
@@ -29,12 +30,12 @@ export class SqliteDeliveryActionRepository implements DeliveryActionRepository 
   constructor(@Inject(SQLITE_DATABASE) database: DatabaseSync) {
     this.insertStatement = database.prepare(
       `INSERT INTO delivery_actions
-         (name, config_json, fields_json, dedupe_fields_json, secrets_json, kind, id)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+         (name, config_json, fields_json, dedupe_fields_json, secrets_json, account_label, kind, id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     this.updateStatement = database.prepare(
       `UPDATE delivery_actions SET name = ?, config_json = ?, fields_json = ?,
-         dedupe_fields_json = ?, secrets_json = ?,
+         dedupe_fields_json = ?, secrets_json = ?, account_label = ?,
          archived_at = CASE WHEN ? = 1
            THEN COALESCE(archived_at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) END
        WHERE id = ?`,
@@ -86,6 +87,7 @@ function contentColumns(action: DeliveryAction) {
     JSON.stringify(state.fields),
     JSON.stringify(state.dedupeFields),
     JSON.stringify(state.secrets),
+    state.accountLabel,
   ] as const;
 }
 
@@ -97,6 +99,7 @@ function restoreAction(row: ActionRow): DeliveryAction {
     fields: JSON.parse(row.fields_json) as DeliveryField[],
     dedupeFields: JSON.parse(row.dedupe_fields_json) as string[],
     secrets: JSON.parse(row.secrets_json) as StoredSecret[],
+    accountLabel: row.account_label,
     archived: row.archived_at !== null,
   });
 }

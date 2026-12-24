@@ -3,6 +3,7 @@ import {
   type DeliveryField,
   type SaveDeliveryActionRequest,
   splitActionUrl,
+  YOUTUBE_REFRESH_TOKEN,
 } from '@aiteam/contracts';
 import { ConflictError, ValidationError } from '../../../../shared/errors/app-error';
 
@@ -19,6 +20,8 @@ export interface DeliveryActionState {
   fields: DeliveryField[];
   dedupeFields: string[];
   secrets: StoredSecret[];
+  /** YouTube: the channel its refresh token belongs to. */
+  accountLabel: string | null;
   archived: boolean;
 }
 
@@ -38,6 +41,7 @@ export class DeliveryAction {
       fields: request.fields,
       dedupeFields: request.dedupeFields,
       secrets: [],
+      accountLabel: null,
       archived: false,
     });
     action.state.secrets = action.mergeSecrets(request, encryptSecret, false);
@@ -65,19 +69,37 @@ export class DeliveryAction {
         { code: 'DELIVERY_DEDUPE_LOCKED' },
       );
     }
-    const secrets = this.mergeSecrets(
-      request,
-      encryptSecret,
-      destinationOf(request.config) !== destinationOf(config),
-    );
+    const destinationChanged = destinationOf(request.config) !== destinationOf(config);
+    const secrets = this.mergeSecrets(request, encryptSecret, destinationChanged);
+    // The sign-in belongs to the Google client it was made with.
+    const signIn = destinationChanged
+      ? undefined
+      : this.state.secrets.find((secret) => secret.name === YOUTUBE_REFRESH_TOKEN);
+    const isConnected = config.kind === 'youtube' && signIn !== undefined;
     this.state = {
       ...this.state,
       name: request.name,
       config: request.config,
       fields: request.fields,
       dedupeFields: request.dedupeFields,
-      secrets,
+      secrets: isConnected ? [...secrets, signIn] : secrets,
+      accountLabel: isConnected ? this.state.accountLabel : null,
     };
+  }
+
+  /** Stores a finished sign-in, unless the action uses another Google client by now. */
+  connectAccount(clientId: string, encryptedRefreshToken: string, accountLabel: string): void {
+    const { config, secrets } = this.state;
+    if (config.kind !== 'youtube' || config.clientId !== clientId) {
+      throw new ConflictError('Hành động đã đổi trong lúc đăng nhập. Kết nối lại.', {
+        code: 'DELIVERY_ACTION_CHANGED',
+      });
+    }
+    this.state.secrets = [
+      ...secrets.filter((secret) => secret.name !== YOUTUBE_REFRESH_TOKEN),
+      { name: YOUTUBE_REFRESH_TOKEN, encryptedValue: encryptedRefreshToken, hint: null },
+    ];
+    this.state.accountLabel = accountLabel;
   }
 
   /** Kept for its history only: the stored secrets are not needed any more. */
@@ -122,6 +144,8 @@ function destinationOf(config: DeliveryActionConfig): string {
       return splitActionUrl(config.url)?.origin ?? '';
     case 'email':
       return `${config.host.toLowerCase()}:${config.port}/${config.security}`;
+    case 'youtube':
+      return config.clientId;
     case 'command':
       return '';
   }

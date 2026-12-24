@@ -213,6 +213,9 @@ Thiết kế: `docs/superpowers/specs/2026-12-24-automation-design.md`.
 - Chống trùng: unique index một phần trên (hành động, khoá). `sending` ghi xuống đĩa trước khi gọi mạng;
   không chắc đã gửi = `unknown`, chỉ người dùng xử lý. Không bao giờ tự gửi lại `unknown`; `trial` không
   bao giờ gửi. Nháp của task `failed` được giữ để "Chạy lại" dùng tiếp.
+- YouTube (`docs/superpowers/specs/2026-12-24-youtube-action-design.md`): Google chuyển về một cổng tạm
+  ở `127.0.0.1` (state + PKCE, 5 phút, một lần), không về `/api`. Refresh token không bao giờ ra API. Trước
+  khối cuối thì lỗi nào cũng chắc chắn chưa có video; sau đó không xác nhận được thì `unknown`.
 - Lệnh gửi do người dùng viết nên chạy qua shell; dữ liệu agent chỉ đi qua stdin.
 - Log chỉ có id, trạng thái, mã lỗi: không nội dung, người nhận, phản hồi.
 

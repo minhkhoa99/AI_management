@@ -3,6 +3,7 @@ import {
   emailAddressSchema,
   type EmailActionConfig,
   type HttpActionConfig,
+  type YoutubeActionConfig,
   replacePlaceholders,
   SECRET_PREFIX,
   splitActionUrl,
@@ -34,6 +35,16 @@ export type RenderedMessage =
         | { kind: 'multipart'; fields: Array<TextPair & { fileField: string | null }> };
     }
   | { kind: 'email'; to: string[]; subject: string; text: string }
+  | ({
+      kind: 'youtube';
+      title: string;
+      description: string;
+      tags: string[];
+      // Frozen too: the visibility the user approved is the one that is sent.
+    } & Pick<
+      YoutubeActionConfig,
+      'videoField' | 'privacyStatus' | 'containsSyntheticMedia' | 'madeForKids'
+    >)
   | { kind: 'command' };
 
 const SECRET_MARKER = /\0([a-z0-9_]+)\0/g;
@@ -49,6 +60,8 @@ export function renderMessage(
       return renderHttpMessage(config, values);
     case 'email':
       return renderEmailMessage(config, values);
+    case 'youtube':
+      return renderYoutubeMessage(config, values);
     case 'command':
       return { kind: 'command' };
   }
@@ -179,6 +192,46 @@ function renderEmailMessage(
   const subject = requireSingleLine(fillTemplate(config.subject, values), 'tiêu đề email').trim();
   if (subject === '') throw refuse('Tiêu đề email đang trống.');
   return { kind: 'email', to, subject, text: fillTemplate(config.body, values) };
+}
+
+const YOUTUBE_TITLE_LENGTH = 100;
+const YOUTUBE_DESCRIPTION_BYTES = 5_000;
+const YOUTUBE_TAGS_LENGTH = 500;
+
+function renderYoutubeMessage(
+  config: YoutubeActionConfig,
+  values: Readonly<Record<string, string>>,
+): RenderedMessage {
+  const title = requireSingleLine(fillTemplate(config.title, values), 'tiêu đề video').trim();
+  const description = fillTemplate(config.description, values).trim();
+  const tags = fillTemplate(config.tags, values)
+    .split(',')
+    .map((tag) => tag.trim())
+    .filter((tag) => tag !== '');
+  if (title === '') throw refuse('Tiêu đề video đang trống.');
+  if (title.length > YOUTUBE_TITLE_LENGTH) {
+    throw refuse(`Tiêu đề video dài ${title.length} ký tự, tối đa ${YOUTUBE_TITLE_LENGTH}.`);
+  }
+  if (Buffer.byteLength(description) > YOUTUBE_DESCRIPTION_BYTES) {
+    throw refuse(`Mô tả video dài quá ${YOUTUBE_DESCRIPTION_BYTES} byte.`);
+  }
+  if (/[<>]/.test(title + description + tags.join())) {
+    throw refuse('Tiêu đề, mô tả và thẻ của video không được có ký tự < hoặc >.');
+  }
+  // As YouTube counts: separators, and quotes around a tag with spaces.
+  const tagsLength = tags.reduce((sum, tag) => sum + tag.length + (tag.includes(' ') ? 3 : 1), 0);
+  if (tagsLength > YOUTUBE_TAGS_LENGTH) throw refuse('Tổng độ dài các thẻ quá 500 ký tự.');
+  const { videoField, privacyStatus, containsSyntheticMedia, madeForKids } = config;
+  return {
+    kind: 'youtube',
+    title,
+    description,
+    tags,
+    videoField,
+    privacyStatus,
+    containsSyntheticMedia,
+    madeForKids,
+  };
 }
 
 function requireSingleLine(text: string, place: string): string {

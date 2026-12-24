@@ -11,6 +11,12 @@ const DEFAULT_FIELDS: Record<DeliveryActionConfig['kind'], DeliveryField[]> = {
     { name: 'noi_dung', kind: 'text', required: true, description: 'Nội dung email' },
     { name: 'dinh_kem', kind: 'file', required: false, description: 'File đính kèm, vd. CV PDF' },
   ],
+  youtube: [
+    { name: 'video', kind: 'file', required: true, description: 'File video đã dựng xong (mp4)' },
+    { name: 'tieu_de', kind: 'text', required: true, description: 'Tiêu đề, tối đa 100 ký tự' },
+    { name: 'mo_ta', kind: 'text', required: true, description: 'Mô tả video' },
+    { name: 'the', kind: 'text', required: false, description: 'Các thẻ, cách nhau dấu phẩy' },
+  ],
   command: [{ name: 'noi_dung', kind: 'text', required: true, description: 'Nội dung cần gửi' }],
 };
 
@@ -34,6 +40,17 @@ const DEFAULT_CONFIGS: { [Kind in DeliveryActionConfig['kind']]: DeliveryActionC
     subject: '{{tieu_de}}',
     body: '{{noi_dung}}',
   },
+  youtube: {
+    kind: 'youtube',
+    clientId: '',
+    videoField: 'video',
+    title: '{{tieu_de}}',
+    description: '{{mo_ta}}',
+    tags: '{{the}}',
+    privacyStatus: 'private',
+    containsSyntheticMedia: true,
+    madeForKids: false,
+  },
   command: { kind: 'command', command: '' },
 };
 
@@ -41,7 +58,7 @@ const DEFAULT_CONFIGS: { [Kind in DeliveryActionConfig['kind']]: DeliveryActionC
 export const startDraft = (kind: DeliveryActionConfig['kind']) => ({
   config: DEFAULT_CONFIGS[kind],
   fields: DEFAULT_FIELDS[kind],
-  dedupeFields: kind === 'email' ? ['email'] : [],
+  dedupeFields: kind === 'email' ? ['email'] : kind === 'youtube' ? ['tieu_de'] : [],
 });
 
 export interface SecretDraft {

@@ -1,6 +1,11 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
-import { DELIVERY_FILE_MAX_BYTES, DELIVERY_ITEM_FILES_MAX_BYTES } from '@aiteam/contracts';
-import { AppError } from '../../../../shared/errors/app-error';
+import {
+  type DeliveryActionConfig,
+  DELIVERY_FILE_MAX_BYTES,
+  DELIVERY_ITEM_FILES_MAX_BYTES,
+  DELIVERY_VIDEO_MAX_BYTES,
+} from '@aiteam/contracts';
+import { AppError, ValidationError } from '../../../../shared/errors/app-error';
 import { ID_GENERATOR, type IdGenerator } from '../../../../shared/identifiers/id-generator';
 import { APP_LOGGER, type AppLogger } from '../../../../shared/logging/app-logger';
 import {
@@ -10,6 +15,7 @@ import {
   type TaskOutbox,
 } from '../../../orchestration/application/ports/task-outbox.port';
 import { TaskOutboxGate } from '../../../orchestration/application/use-cases/task-outbox-gate';
+import { findVideoType, VIDEO_EXTENSIONS } from '../../domain/video-files';
 import { buildDedupeKey, type OutboxItem, parseOutboxItems } from '../../domain/outbox-item';
 import type { DeliveryActionState } from '../../domain/entities/delivery-action';
 import { renderMessage } from '../../domain/rendered-message';
@@ -126,7 +132,7 @@ export class CollectOutboxUseCase implements TaskOutbox, OnModuleInit {
         const rendered = renderMessage(action.config, item.texts);
         const id = this.idGenerator.generateId();
         newIds.push(id);
-        const files = await this.copyFiles(id, item, folders);
+        const files = await this.copyFiles(id, item, action.config, folders);
         deliveries.push({
           id,
           actionId: scheduleRun.actionId,
@@ -149,19 +155,29 @@ export class CollectOutboxUseCase implements TaskOutbox, OnModuleInit {
   private async copyFiles(
     deliveryId: string,
     item: OutboxItem,
+    config: DeliveryActionConfig,
     folders: { worktreePath: string; workDirectory: string },
   ): Promise<DeliveryFile[]> {
     const files: DeliveryFile[] = [];
     let remainingBytes = DELIVERY_ITEM_FILES_MAX_BYTES;
     for (const [field, reportedPath] of Object.entries(item.filePaths)) {
+      const isVideo = config.kind === 'youtube' && config.videoField === field;
+      if (isVideo && findVideoType(reportedPath) === undefined) {
+        throw new ValidationError(
+          `"${field}" phải là file video (${VIDEO_EXTENSIONS.join(', ')}).`,
+          { code: 'OUTBOX_INVALID' },
+        );
+      }
       const file = await this.outboxFiles.copyFile({
         ...folders,
         reportedPath,
-        maxBytes: Math.min(DELIVERY_FILE_MAX_BYTES, remainingBytes),
+        maxBytes: isVideo
+          ? DELIVERY_VIDEO_MAX_BYTES
+          : Math.min(DELIVERY_FILE_MAX_BYTES, remainingBytes),
         deliveryId,
         field,
       });
-      remainingBytes -= file.size;
+      if (!isVideo) remainingBytes -= file.size;
       files.push(file);
     }
     return files;

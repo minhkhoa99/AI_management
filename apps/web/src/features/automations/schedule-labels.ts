@@ -37,6 +37,7 @@ export const DELIVERY_STATUS_LABELS: Record<DeliveryStatus, string> = {
 export const ACTION_KIND_LABELS: Record<DeliveryActionKind, string> = {
   http: 'Gọi HTTP',
   email: 'Email (SMTP)',
+  youtube: 'Video YouTube',
   command: 'Lệnh trên máy',
 };
 

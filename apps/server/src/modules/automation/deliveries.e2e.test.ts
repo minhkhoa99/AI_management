@@ -13,11 +13,21 @@ import {
   departmentSchema,
   scheduleListSchema,
   scheduleSchema,
+  SESSION_COOKIE_NAME,
   taskDetailSchema,
 } from '@aiteam/contracts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { agentReport as report, ScriptedEngine, waitFor } from '../../test-support/scripted-engine';
-import { startTestApplication, type TestApplication } from '../../test-support/test-application';
+import {
+  startTestApplication,
+  TEST_LISTEN_PORT,
+  TEST_SESSION_TOKEN,
+  type TestApplication,
+} from '../../test-support/test-application';
+import {
+  DELIVERY_ACTION_REPOSITORY,
+  type DeliveryActionRepository,
+} from './domain/repositories/delivery.repository';
 import { SendDeliveriesUseCase } from './application/use-cases/send-deliveries.use-case';
 
 interface Item {
@@ -405,5 +415,71 @@ describe('deliveries', { timeout: 60_000 }, () => {
     expect((await saveSchedule(other.id)).body).toMatchObject({
       error: { code: 'SCHEDULE_AGENT_CANNOT_WRITE' },
     });
+  });
+
+  it('keeps the YouTube sign-in hidden and drops it with another Google client', async () => {
+    const youtube = (clientId: string, secrets: object[]) => ({
+      name: 'Kênh',
+      config: {
+        kind: 'youtube',
+        clientId: `${clientId}.apps.googleusercontent.com`,
+        videoField: 'video',
+        title: '{{tieu_de}}',
+        description: '',
+        tags: '',
+        privacyStatus: 'private',
+        containsSyntheticMedia: true,
+        madeForKids: false,
+      },
+      fields: [
+        { name: 'video', kind: 'file', required: true },
+        { name: 'tieu_de', kind: 'text', required: true },
+      ],
+      dedupeFields: ['tieu_de'],
+      secrets,
+    });
+    const typed = [{ name: 'client_secret', value: 'google-secret' }];
+    const created = deliveryActionSchema.parse(
+      (await app.callApi('POST', '/api/delivery-actions', youtube('a', typed))).body,
+    );
+    expect(created.accountLabel).toBeNull();
+    const started = await app.callApi('POST', `/api/delivery-actions/${created.id}/connection`);
+    expect((started.body as { signInUrl: string }).signInUrl).toContain('accounts.google.com');
+
+    const repository = app.application.get<DeliveryActionRepository>(DELIVERY_ACTION_REPOSITORY);
+    const action = repository.findAction(created.id);
+    action?.connectAccount('a.apps.googleusercontent.com', 'MA-HOA', 'Kênh A');
+    if (action !== undefined) repository.updateAction(action);
+    const save = (clientId: string, secrets: object[]) =>
+      app.callApi('PUT', `/api/delivery-actions/${created.id}`, youtube(clientId, secrets));
+    const kept = await save('a', [{ name: 'client_secret' }]);
+    expect(kept.body).toMatchObject({ accountLabel: 'Kênh A' });
+    expect(JSON.stringify(kept.body)).not.toMatch(/refresh_token|MA-HOA/);
+    expect((await save('b', [{ name: 'client_secret' }])).statusCode).toBe(400);
+    expect((await save('b', typed)).body).toMatchObject({ accountLabel: null });
+    expect(repository.findAction(created.id)?.toState().secrets).toHaveLength(1);
+
+    const write = engine.respond;
+    engine.respond = (request, signal) => {
+      const outboxFolder = path.join(request.workingDirectory, '.aiteam-outbox');
+      mkdirSync(outboxFolder, { recursive: true });
+      writeFileSync(path.join(outboxFolder, 'v.mp4'), '0123456789');
+      return write(request, signal);
+    };
+    outbox = [JSON.stringify([{ video: '.aiteam-outbox/v.mp4', tieu_de: 'Tin' }])];
+    const schedule = await createSchedule(created.id);
+    const [item] = await runUntil(schedule.id, ['trial'], 'trials');
+    const part = await app.application.inject({
+      method: 'GET',
+      url: `/api/deliveries/${item?.id}/files/video`,
+      headers: {
+        host: `127.0.0.1:${TEST_LISTEN_PORT}`,
+        cookie: `${SESSION_COOKIE_NAME}=${TEST_SESSION_TOKEN}`,
+        range: 'bytes=2-4',
+      },
+    });
+    expect([part.statusCode, part.body]).toEqual([206, '234']);
+    expect(part.headers['content-range']).toBe('bytes 2-4/10');
+    expect(part.headers['content-type']).toBe('video/mp4');
   });
 });

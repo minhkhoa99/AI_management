@@ -145,3 +145,11 @@
   composes: textArea;
   font-family: ui-monospace, Consolas, monospace;
 }
+
+.video {
+  width: 100%;
+  max-width: 560px;
+  max-height: 420px;
+  border-radius: 8px;
+  background: #000;
+}

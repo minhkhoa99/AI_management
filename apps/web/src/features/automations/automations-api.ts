@@ -1,4 +1,5 @@
 import {
+  connectionStartSchema,
   deliveryActionListSchema,
   deliveryActionSchema,
   deliveryListSchema,
@@ -64,6 +65,10 @@ export const saveDeliveryAction = (actionId: string | null, request: SaveDeliver
 
 export const deleteDeliveryAction = (actionId: string) =>
   refreshAfterWrite(sendApiCommand('DELETE', actionUrl(actionId)));
+
+/** Resolves with the page of Google where the user signs in. */
+export const startYoutubeConnection = (actionId: string) =>
+  sendApiJson('POST', `${actionUrl(actionId)}/connection`, undefined, connectionStartSchema);
 
 export type DeliverySource = { kind: 'run' | 'action'; id: string };
 

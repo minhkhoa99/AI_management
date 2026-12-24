@@ -169,7 +169,7 @@ export const SCHEDULE_RUN_TRIGGERS = ['scheduled', 'catch_up', 'manual'] as cons
 export const scheduleRunTriggerSchema = z.enum(SCHEDULE_RUN_TRIGGERS);
 export type ScheduleRunTrigger = z.infer<typeof scheduleRunTriggerSchema>;
 
-export const DELIVERY_ACTION_KINDS = ['http', 'email', 'command'] as const;
+export const DELIVERY_ACTION_KINDS = ['http', 'email', 'command', 'youtube'] as const;
 export const deliveryActionKindSchema = z.enum(DELIVERY_ACTION_KINDS);
 export type DeliveryActionKind = z.infer<typeof deliveryActionKindSchema>;
 

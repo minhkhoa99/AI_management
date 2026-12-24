@@ -1,7 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type {
-  DeliveryAction as DeliveryActionDto,
-  SaveDeliveryActionRequest,
+import {
+  type DeliveryAction as DeliveryActionDto,
+  type SaveDeliveryActionRequest,
+  YOUTUBE_REFRESH_TOKEN,
 } from '@aiteam/contracts';
 import { ConflictError } from '../../../../shared/errors/app-error';
 import { ID_GENERATOR, type IdGenerator } from '../../../../shared/identifiers/id-generator';
@@ -36,7 +37,10 @@ export class DeliveryActionPresenter {
       fields: state.fields,
       dedupeFields: state.dedupeFields,
       dedupeLocked: this.deliveryRepository.hasHistory(state.id),
-      secrets: state.secrets.map(({ name, hint }) => ({ name, hint })),
+      secrets: state.secrets
+        .filter(({ name }) => name !== YOUTUBE_REFRESH_TOKEN)
+        .map(({ name, hint }) => ({ name, hint })),
+      accountLabel: state.accountLabel,
       usedBy: this.actionRepository.listScheduleTitles(state.id),
     };
   }

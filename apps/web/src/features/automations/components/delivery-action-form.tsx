@@ -6,6 +6,7 @@ import {
   type DeliveryAction,
   type DeliveryActionConfig,
   type DeliveryField,
+  YOUTUBE_CLIENT_SECRET,
   saveDeliveryActionRequestSchema,
 } from '@aiteam/contracts';
 import { controlStyles, InlinePanel, StatusNotice } from '../../../shared/ui/controls';
@@ -24,6 +25,8 @@ import styles from './automations.module.css';
 
 type HttpConfig = Extract<DeliveryActionConfig, { kind: 'http' }>;
 type EmailConfig = Extract<DeliveryActionConfig, { kind: 'email' }>;
+
+type YoutubeConfig = Extract<DeliveryActionConfig, { kind: 'youtube' }>;
 
 const SMTP_PASSWORD = 'password';
 
@@ -50,7 +53,11 @@ export function DeliveryActionForm({ editedAction, onClose }: DeliveryActionForm
   };
   const changeField = (index: number, changes: Partial<DeliveryField>) => {
     const previousName = fields[index]?.name;
+    const newName = changes.name;
     changeDraft({
+      ...(config.kind === 'youtube' && config.videoField === previousName && newName !== undefined
+        ? { config: { ...config, videoField: newName } }
+        : {}),
       fields: fields.map((field, at) => (at === index ? { ...field, ...changes } : field)),
       dedupeFields: dedupeFields.map((key) =>
         key === previousName && changes.name !== undefined ? changes.name : key,
@@ -59,6 +66,18 @@ export function DeliveryActionForm({ editedAction, onClose }: DeliveryActionForm
   };
   const changeSecret = (index: number, changes: Partial<SecretDraft>) =>
     setSecrets(secrets.map((secret, at) => (at === index ? { ...secret, ...changes } : secret)));
+
+  /** Kinds with one fixed secret: the user types only its value. */
+  const setOnlySecret = (secretName: string, value: string) =>
+    setSecrets([
+      {
+        hint: null,
+        isStored: false,
+        ...secrets.find((secret) => secret.name === secretName),
+        name: secretName,
+        value,
+      },
+    ]);
 
   const submitAction = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -228,17 +247,15 @@ export function DeliveryActionForm({ editedAction, onClose }: DeliveryActionForm
             config={config}
             password={secrets.find((secret) => secret.name === SMTP_PASSWORD)}
             onChange={(next) => changeDraft({ config: next })}
-            onPasswordChange={(value) =>
-              setSecrets([
-                {
-                  hint: null,
-                  isStored: false,
-                  ...secrets.find((secret) => secret.name === SMTP_PASSWORD),
-                  name: SMTP_PASSWORD,
-                  value,
-                },
-              ])
-            }
+            onPasswordChange={(value) => setOnlySecret(SMTP_PASSWORD, value)}
+          />
+        )}
+        {config.kind === 'youtube' && (
+          <YoutubeFields
+            config={config}
+            clientSecret={secrets.find((secret) => secret.name === YOUTUBE_CLIENT_SECRET)}
+            onChange={(next) => changeDraft({ config: next })}
+            onSecretChange={(value) => setOnlySecret(YOUTUBE_CLIENT_SECRET, value)}
           />
         )}
         {config.kind === 'command' && (
@@ -264,7 +281,7 @@ export function DeliveryActionForm({ editedAction, onClose }: DeliveryActionForm
           </>
         )}
 
-        {config.kind !== 'email' && (
+        {(config.kind === 'http' || config.kind === 'command') && (
           <fieldset className={styles.choices}>
             <legend>
               Bí mật (token, khoá API)
@@ -544,6 +561,113 @@ function EmailFields({
           onChange={(event) => onChange({ ...config, body: event.target.value })}
           className={`${controlStyles.fieldInput} ${styles.textArea}`}
         />
+      </label>
+    </>
+  );
+}
+
+function YoutubeFields({
+  config,
+  clientSecret,
+  onChange,
+  onSecretChange,
+}: {
+  config: YoutubeConfig;
+  clientSecret: SecretDraft | undefined;
+  onChange: (config: YoutubeConfig) => void;
+  onSecretChange: (value: string) => void;
+}) {
+  return (
+    <>
+      <p className={styles.mutedText}>
+        Trong Google Cloud của bạn: bật YouTube Data API v3, tạo OAuth client loại Desktop app, rồi
+        chuyển ứng dụng sang “In production” (để “Testing” thì 7 ngày phải kết nối lại). Lưu xong,
+        bấm Kết nối ở thẻ hành động.
+      </p>
+      <div className={styles.formGrid}>
+        <label className={controlStyles.field}>
+          Client ID
+          <input
+            type="text"
+            value={config.clientId}
+            onChange={(event) => onChange({ ...config, clientId: event.target.value })}
+            placeholder="….apps.googleusercontent.com"
+            className={controlStyles.fieldInput}
+          />
+        </label>
+        <label className={controlStyles.field}>
+          Client secret
+          <input
+            type="password"
+            autoComplete="new-password"
+            value={clientSecret?.value ?? ''}
+            onChange={(event) => onSecretChange(event.target.value)}
+            placeholder={describeSecretValue(clientSecret)}
+            className={controlStyles.fieldInput}
+          />
+        </label>
+        <label className={controlStyles.field}>
+          Hiển thị
+          <select
+            value={config.privacyStatus}
+            onChange={(event) => {
+              const privacyStatus = (['private', 'unlisted', 'public'] as const).find(
+                (candidate) => candidate === event.target.value,
+              );
+              if (privacyStatus !== undefined) onChange({ ...config, privacyStatus });
+            }}
+            className={controlStyles.fieldInput}
+          >
+            <option value="private">Riêng tư</option>
+            <option value="unlisted">Không công khai (có link)</option>
+            <option value="public">Công khai</option>
+          </select>
+        </label>
+        <label className={controlStyles.field}>
+          Tiêu đề
+          <input
+            type="text"
+            value={config.title}
+            onChange={(event) => onChange({ ...config, title: event.target.value })}
+            className={controlStyles.fieldInput}
+          />
+        </label>
+        <label className={controlStyles.field}>
+          Thẻ
+          <input
+            type="text"
+            value={config.tags}
+            onChange={(event) => onChange({ ...config, tags: event.target.value })}
+            className={controlStyles.fieldInput}
+          />
+        </label>
+      </div>
+      <label className={controlStyles.field}>
+        Mô tả
+        <textarea
+          rows={3}
+          value={config.description}
+          onChange={(event) => onChange({ ...config, description: event.target.value })}
+          className={`${controlStyles.fieldInput} ${styles.textArea}`}
+        />
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={config.containsSyntheticMedia}
+          onChange={(event) =>
+            onChange({ ...config, containsSyntheticMedia: event.target.checked })
+          }
+        />{' '}
+        Khai báo có nội dung do AI tạo hoặc chỉnh sửa trông như thật
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={config.madeForKids}
+          onChange={(event) => onChange({ ...config, madeForKids: event.target.checked })}
+        />{' '}
+        Video dành cho trẻ em
       </label>
     </>
   );

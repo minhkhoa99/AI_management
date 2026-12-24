@@ -7,6 +7,8 @@ import {
   type DeliveryTransport,
   OUTBOX_FILES,
 } from './application/ports/delivery.ports';
+import { GOOGLE_ACCOUNT } from './application/ports/google-account.port';
+import { ConnectYoutubeUseCase } from './application/use-cases/connect-youtube.use-case';
 import { CollectOutboxUseCase } from './application/use-cases/collect-outbox.use-case';
 import {
   DeleteDeliveryActionUseCase,
@@ -27,6 +29,9 @@ import {
 } from './domain/repositories/delivery.repository';
 import { CommandDeliveryTransport } from './infrastructure/adapters/command-delivery.transport';
 import { FsOutboxFiles } from './infrastructure/adapters/fs-outbox-files';
+import { GOOGLE_ENDPOINTS, googleEndpoints } from './infrastructure/adapters/google-endpoints';
+import { GoogleOAuthAccount } from './infrastructure/adapters/google-oauth.account';
+import { YoutubeDeliveryTransport } from './infrastructure/adapters/youtube-delivery.transport';
 import { HttpDeliveryTransport } from './infrastructure/adapters/http-delivery.transport';
 import { SmtpDeliveryTransport } from './infrastructure/adapters/smtp-delivery.transport';
 import { SqliteDeliveryActionRepository } from './infrastructure/persistence/sqlite-delivery-action.repository';
@@ -62,9 +67,18 @@ import { SchedulesController } from './presentation/controllers/schedules.contro
     HttpDeliveryTransport,
     SmtpDeliveryTransport,
     CommandDeliveryTransport,
+    YoutubeDeliveryTransport,
+    { provide: GOOGLE_ENDPOINTS, useValue: googleEndpoints },
+    { provide: GOOGLE_ACCOUNT, useClass: GoogleOAuthAccount },
+    ConnectYoutubeUseCase,
     {
       provide: DELIVERY_TRANSPORTS,
-      inject: [HttpDeliveryTransport, SmtpDeliveryTransport, CommandDeliveryTransport],
+      inject: [
+        HttpDeliveryTransport,
+        SmtpDeliveryTransport,
+        CommandDeliveryTransport,
+        YoutubeDeliveryTransport,
+      ],
       useFactory: (...transports: DeliveryTransport[]) => transports,
     },
     DeliveryActionPresenter,
