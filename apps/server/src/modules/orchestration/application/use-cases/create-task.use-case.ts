@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { CreateTaskRequest, TaskDetail } from '@aiteam/contracts';
+import type { CreateTaskRequest, TaskDetail, TaskReviewPolicy } from '@aiteam/contracts';
 import {
   TRANSACTION_RUNNER,
   type TransactionRunner,
@@ -16,6 +16,14 @@ import { GetTaskDetailUseCase } from './get-task-detail.use-case';
 import { TaskPlacementPolicy } from './task-placement-policy';
 import { WorkingDirectoryPolicy } from './working-directory-policy';
 
+/** Set when a schedule creates the task. */
+export interface TaskOrigin {
+  reviewPolicy: TaskReviewPolicy;
+  outputStepId: string | null;
+  /** Runs in the transaction that inserts the task: throwing keeps the task from existing. */
+  recordTaskInTransaction: (taskId: string) => void;
+}
+
 /** New task, queued for the scheduler. Disabled departments refuse new tasks. */
 @Injectable()
 export class CreateTaskUseCase {
@@ -29,7 +37,7 @@ export class CreateTaskUseCase {
     private readonly getTaskDetailUseCase: GetTaskDetailUseCase,
   ) {}
 
-  async createTask(request: CreateTaskRequest): Promise<TaskDetail> {
+  async createTask(request: CreateTaskRequest, origin?: TaskOrigin): Promise<TaskDetail> {
     // Checked before the transaction: it reads the file system.
     const workingDirectory = await this.workingDirectoryPolicy.requireUsableWorkingDirectory(
       request.workingDirectory,
@@ -52,8 +60,11 @@ export class CreateTaskUseCase {
         priority: request.priority,
         testCommand: request.testCommand,
         previewCommand: request.previewCommand,
+        reviewPolicy: origin?.reviewPolicy ?? null,
+        outputStepId: origin?.outputStepId ?? null,
       });
       this.taskRepository.insertTask(task);
+      origin?.recordTaskInTransaction(task.id);
       return task.id;
     });
     return this.getTaskDetailUseCase.getTaskDetail(taskId);

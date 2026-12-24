@@ -6,6 +6,7 @@ import {
   DELEGATION_REASONS,
   KNOWLEDGE_LESSON_SOURCES,
   LINE_COMMENT_STATUSES,
+  SCHEDULE_RUN_TRIGGERS,
   SKILL_SOURCE_KINDS,
   AGENT_ROLES,
   AGENT_PROVIDERS,
@@ -16,6 +17,7 @@ import {
   STEP_OWNERS,
   STEP_RETRY_LIMITS,
   TASK_PRIORITIES,
+  TASK_REVIEW_POLICIES,
   TASK_STATUSES,
   TEAM_MODES,
 } from '@aiteam/contracts';
@@ -42,6 +44,8 @@ function seedParentRows(database: DatabaseSync): void {
     INSERT INTO workflows (id, department_id, name) VALUES ('flow', 'dept', 'Default');
     INSERT INTO tasks (id, department_id, title, priority) VALUES ('task', 'dept', 'T', 2);
     INSERT INTO checkpoints (id, task_id, sha, message) VALUES ('cp', 'task', 'abc', 'm');
+    INSERT INTO schedules (id, department_id, timing_json, anchor_at, template_json, review_policy, next_due_at)
+      VALUES ('schedule', 'dept', '{}', '2026-12-24', '{}', 'unattended', '2026-12-25');
   `);
 }
 
@@ -261,6 +265,42 @@ const ENUMERATED_COLUMNS: EnumeratedColumn[] = [
       database
         .prepare(
           "INSERT INTO knowledge_lessons (id, project_key, source, body, body_hash) VALUES (?, 'repo', ?, 'b', ?)",
+        )
+        .run(rowId, value, rowId),
+  },
+  {
+    table: 'tasks',
+    column: 'review_policy',
+    contractValues: TASK_REVIEW_POLICIES,
+    invalidValue: 'never',
+    insertRowWith: (database, value, rowId) =>
+      database
+        .prepare(
+          "INSERT INTO tasks (id, department_id, title, priority, review_policy) VALUES (?, 'dept', 'T', 2, ?)",
+        )
+        .run(rowId, value),
+  },
+  {
+    table: 'schedules',
+    column: 'review_policy',
+    contractValues: TASK_REVIEW_POLICIES,
+    invalidValue: 'never',
+    insertRowWith: (database, value, rowId) =>
+      database
+        .prepare(
+          "INSERT INTO schedules (id, department_id, timing_json, anchor_at, template_json, review_policy, next_due_at) VALUES (?, 'dept', '{}', 'x', '{}', ?, 'x')",
+        )
+        .run(rowId, value),
+  },
+  {
+    table: 'schedule_runs',
+    column: 'run_trigger',
+    contractValues: SCHEDULE_RUN_TRIGGERS,
+    invalidValue: 'retry',
+    insertRowWith: (database, value, rowId) =>
+      database
+        .prepare(
+          "INSERT INTO schedule_runs (id, schedule_id, run_trigger, due_at) VALUES (?, 'schedule', ?, ?)",
         )
         .run(rowId, value, rowId),
   },

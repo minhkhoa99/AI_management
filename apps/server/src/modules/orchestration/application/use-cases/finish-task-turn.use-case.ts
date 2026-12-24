@@ -128,6 +128,11 @@ export class FinishTaskTurnUseCase {
     if (this.taskSplitter.splitTaskIfRequested(task, report, state.assigneeAgentId ?? '')) {
       return;
     }
+    if (report.outcome === 'needs_approval' && task.reviewPolicy === 'unattended') {
+      this.declineSensitiveWork(task, report);
+      this.taskRepository.updateTask(task);
+      return;
+    }
     if (report.outcome === 'needs_approval') {
       this.approvalRequests.requestApproval(task, {
         kind: 'sensitive_action',
@@ -155,6 +160,27 @@ export class FinishTaskTurnUseCase {
       name: agentName,
       workDirectory: workDirectory ?? state.worktreePath ?? '',
     });
+  }
+
+  /** Unattended task: never approved by the platform; asking again on the same step ends it. */
+  private declineSensitiveWork(task: Task, report: AgentReport): void {
+    const request = report.approvalRequest ?? report.summary;
+    this.recordEvent(task, 'approval_decided', {
+      approved: false,
+      note: 'Task chạy tự động nên việc nhạy cảm bị từ chối.',
+      approvalKind: 'sensitive_action',
+    });
+    if (!task.declineSensitiveWork()) {
+      const reason = `Agent vẫn cần duyệt việc nhạy cảm, mà task chạy tự động: ${request}`;
+      this.recordEvent(task, 'task_failed', { detail: reason, stepId: task.currentStepId });
+      task.fail(reason);
+      return;
+    }
+    const state = task.toState();
+    task.addFeedback(
+      `Việc nhạy cảm bạn xin đã bị TỪ CHỐI vì task chạy tự động, không có người duyệt: ${request}. Bỏ việc đó, hoàn thành phần còn lại và ghi rõ việc đã bỏ qua trong summary.`,
+    );
+    task.requeue({ stepId: state.currentStepId, retriesUsed: state.stepAttempt });
   }
 
   private async evaluateStepGate(

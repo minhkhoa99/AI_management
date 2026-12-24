@@ -9,6 +9,7 @@ import {
   WORKFLOW_REPOSITORY,
   type WorkflowRepository,
 } from '../../domain/repositories/workflow.repository';
+import { chooseOutputStep } from '../../domain/output-step';
 import { decideNextStep } from '../../domain/step-progression';
 import {
   TASK_EVENT_LOG,
@@ -16,6 +17,7 @@ import {
   type TaskEventLog,
   type TaskKnowledge,
 } from '../ports/task-execution.ports';
+import { ApprovalRequests } from './approval-requests';
 
 /** The steps a task follows, or null when it has no enforced workflow (free run). */
 export interface TaskRoute {
@@ -34,6 +36,7 @@ export class TaskProgression {
     @Inject(TASK_EVENT_LOG) private readonly eventLog: TaskEventLog,
     @Inject(TASK_KNOWLEDGE) private readonly knowledge: TaskKnowledge,
     @Inject(APP_LOGGER) private readonly logger: AppLogger,
+    private readonly approvalRequests: ApprovalRequests,
   ) {}
 
   /** Steps and rules of the task's workflow; free run when absent, empty or not enforced. */
@@ -84,16 +87,11 @@ export class TaskProgression {
     const route = this.resolveTaskRoute(state.workflowId);
     if (route === null || state.currentStepId === null) {
       if (passed) {
-        task.succeed();
+        this.completeTask(task, feedback, false);
       } else {
         task.fail(feedback ?? 'Không đạt.');
+        this.recordOutcome(task, 'task_failed', feedback, state.currentStepId);
       }
-      this.recordOutcome(
-        task,
-        passed ? 'task_succeeded' : 'task_failed',
-        feedback,
-        state.currentStepId,
-      );
       return;
     }
 
@@ -103,8 +101,8 @@ export class TaskProgression {
     switch (decision.kind) {
       case 'advance':
         if (decision.nextStepId === null) {
-          task.succeed();
-          this.recordOutcome(task, 'task_succeeded', null, state.currentStepId);
+          const lastStep = route.steps.find((step) => step.id === state.currentStepId);
+          this.completeTask(task, null, lastStep?.gate === 'user_approval');
         } else {
           // The next step may be someone else: an engine session is not carried over.
           task.forgetEngineSession(null);
@@ -142,6 +140,46 @@ export class TaskProgression {
         this.recordOutcome(task, 'task_failed', decision.reason, state.currentStepId);
         return;
     }
+  }
+
+  /** The user accepted the result of a scheduled task. */
+  acceptFinalReview(task: Task): void {
+    task.succeed();
+    this.recordOutcome(task, 'task_succeeded', null, task.currentStepId);
+  }
+
+  /** The user rejected the result of a scheduled task: the step that made it runs again. */
+  returnForRework(task: Task, feedback: string, isLesson: boolean): void {
+    if (isLesson) this.recordLesson(task, 'user_review', feedback);
+    const state = task.toState();
+    const route = this.resolveTaskRoute(state.workflowId);
+    const step = route === null ? undefined : chooseOutputStep(route.steps, state.outputStepId);
+    task.addFeedback(feedback);
+    // The step may be someone else's: an engine session is not carried over.
+    if (step !== undefined) task.forgetEngineSession(null);
+    task.requeue({ stepId: step?.id ?? null, retriesUsed: 0, note: 'Bạn yêu cầu làm lại.' });
+    this.recordOutcome(task, 'step_returned', feedback, state.currentStepId);
+  }
+
+  /** All work is done: a scheduled task under final review waits for the user first. */
+  private completeTask(task: Task, detail: string | null, userJustApproved: boolean): void {
+    if (task.reviewPolicy === 'final_review' && !userJustApproved) {
+      const report = this.eventLog.listStepReports(task.id).at(-1);
+      this.approvalRequests.requestApproval(task, {
+        kind: 'final_review',
+        summary: 'Lịch đã chạy xong: chờ bạn duyệt kết quả',
+        request: report?.summary ?? 'Duyệt để hoàn thành task.',
+        step: null,
+        agent:
+          report === undefined || report.agentId === null
+            ? null
+            : { id: report.agentId, name: report.agentName },
+      });
+      return;
+    }
+    const stepId = task.currentStepId;
+    task.succeed();
+    this.recordOutcome(task, 'task_succeeded', detail, stepId);
   }
 
   /** Knowledge is extra: a lesson that cannot be saved is skipped (its text is never logged). */

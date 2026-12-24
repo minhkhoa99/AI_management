@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { AgentsModule } from './modules/agents/agents.module';
+import { AutomationModule } from './modules/automation/automation.module';
 import { DepartmentsModule } from './modules/departments/departments.module';
 import { KnowledgeModule } from './modules/knowledge/knowledge.module';
 import { OrchestrationModule } from './modules/orchestration/orchestration.module';
@@ -41,6 +42,7 @@ export class AppModule implements NestModule {
         SkillsModule,
         KnowledgeModule,
         OrchestrationModule,
+        AutomationModule,
         ProvidersModule,
         TracingModule,
       ],

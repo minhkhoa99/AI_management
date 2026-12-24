@@ -7,4 +7,6 @@ export interface DepartmentWorkload {
   countUnfinishedTasksOfAgent(agentId: string): number;
   /** Workflow steps (of any department) that hand tasks off to this department. */
   countHandoffStepsTargeting(departmentId: string): number;
+  /** Schedules (on or off) that create tasks in this department. */
+  countSchedulesOfDepartment(departmentId: string): number;
 }

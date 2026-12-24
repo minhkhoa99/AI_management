@@ -45,6 +45,13 @@ export const NAVIGATION_ITEMS: readonly NavigationItem[] = [
     iconPath: 'M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z',
   },
   {
+    href: '/automations/',
+    label: 'Tự động hoá',
+    screenTitle: 'Tự động hoá',
+    screenSubtitle: 'Lịch tự tạo task đúng giờ, lỡ giờ thì chạy bù',
+    iconPath: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 7v5l3.5 2',
+  },
+  {
     href: '/monitor/',
     label: 'Theo dõi trực tiếp',
     screenTitle: 'Theo dõi trực tiếp',

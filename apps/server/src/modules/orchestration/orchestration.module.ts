@@ -11,6 +11,7 @@ import { ListLineCommentsUseCase } from './application/use-cases/list-line-comme
 import { ListWorkspaceTreeUseCase } from './application/use-cases/list-workspace-tree.use-case';
 import { PauseTaskUseCase } from './application/use-cases/pause-task.use-case';
 import { ReadWorkspaceFileUseCase } from './application/use-cases/read-workspace-file.use-case';
+import { ReleaseTaskWorkspaceUseCase } from './application/use-cases/release-task-workspace.use-case';
 import { ResumeTaskUseCase } from './application/use-cases/resume-task.use-case';
 import { RevertWorkspaceFileUseCase } from './application/use-cases/revert-workspace-file.use-case';
 import { StartTaskPreviewUseCase } from './application/use-cases/start-task-preview.use-case';
@@ -252,6 +253,15 @@ import { SkillsModule } from '../skills/skills.module';
     StopTaskPreviewUseCase,
     PauseTaskUseCase,
     ResumeTaskUseCase,
+    ReleaseTaskWorkspaceUseCase,
+  ],
+  exports: [
+    CreateTaskUseCase,
+    ReleaseTaskWorkspaceUseCase,
+    TaskPlacementPolicy,
+    WorkingDirectoryPolicy,
+    TaskSchedulerLoop,
+    WORKFLOW_REPOSITORY,
   ],
 })
 export class OrchestrationModule {}

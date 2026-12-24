@@ -27,6 +27,8 @@ export interface StepPromptInput {
   previousReports: ReadonlyArray<{ stepName: string; agentName: string; summary: string }>;
   feedback: string | null;
   sensitiveActionsNeedApproval: boolean;
+  /** Nobody can approve anything: sensitive work must be left out. */
+  unattended: boolean;
   /** Subordinates the agent may hand subtasks to; empty: splitting is not offered. */
   splitCandidates: ReadonlyArray<{ name: string; roleLabel: string }>;
   /** Set on a subtask: the task it was split from (`handedOff`: by another department). */
@@ -115,7 +117,11 @@ export function buildStepPrompt(input: StepPromptInput): string {
       ? 'Chỉ đọc và sửa file trong thư mục hiện tại (một git worktree riêng của task). Không push, không đổi nhánh.'
       : 'Bạn chỉ có quyền đọc: không sửa, tạo hay xoá file.',
   ];
-  if (input.sensitiveActionsNeedApproval) {
+  if (input.unattended) {
+    rules.push(
+      'Task này chạy tự động, KHÔNG có người duyệt: không làm việc nhạy cảm (xoá dữ liệu, chi tiền, đăng công khai, deploy, gửi thông tin ra ngoài) và không xin duyệt. Làm phần còn lại, ghi việc đã bỏ qua trong summary.',
+    );
+  } else if (input.sensitiveActionsNeedApproval) {
     rules.push(
       'Việc nhạy cảm (xoá dữ liệu, chi tiền, đăng công khai, deploy, gửi thông tin ra ngoài) phải được người dùng duyệt: KHÔNG làm, mà dừng lại với outcome "needs_approval" và mô tả việc định làm trong approvalRequest.',
     );

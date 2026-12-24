@@ -376,6 +376,7 @@ export class StartTaskTurnUseCase {
       feedback: extras.feedback,
       // Without a workflow the default rule still applies: sensitive work needs the user.
       sensitiveActionsNeedApproval: rules?.sensitiveActionsNeedApproval ?? true,
+      unattended: state.reviewPolicy === 'unattended',
       splitCandidates: this.taskSplitter
         .listSplitCandidates(task, snapshot.agentId)
         .map((candidate) => ({

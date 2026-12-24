@@ -192,6 +192,17 @@ Quy tắc chốt; Giai đoạn 2 làm sự kiện và hàm `reducesPermissions`,
 - Định dạng JSONL của CLI có contract test trên bản ghi thật đã làm sạch
   (`scripts/record-engine-streams.mjs`); CLI đổi định dạng thì ghi lại và chỉ sửa translator.
 
+## Lịch tự động (module automation)
+
+Thiết kế: `docs/superpowers/specs/2026-12-24-automation-design.md`.
+
+- Mỗi lần đến giờ tạo một task thường qua `CreateTaskUseCase`; task, lần chạy và mốc kế tiếp ghi trong một
+  transaction. Chạy trong vòng lặp của `TaskSchedulerLoop` (`addPassPreparation`), sau bước khôi phục.
+- Lỡ nhiều mốc chỉ chạy bù một lần; lần trước chưa kết thúc thì lần mới đợi (giữ `next_due_at`).
+- `tasks.review_policy`: `final_review` = xong việc phải chờ người dùng duyệt; `unattended` = không hỏi ai,
+  việc nhạy cảm bị từ chối (lần hai trong cùng bước thì `failed`), không bao giờ tự đồng ý.
+- Giữ worktree của 20 lần chạy gần nhất mỗi lịch; lần cũ hơn gỡ worktree, giữ task và nhánh.
+
 ## Lệnh
 
 ```

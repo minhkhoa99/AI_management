@@ -171,6 +171,8 @@ describe('migration 001 initial schema', () => {
         'local_engine_settings',
         'positions',
         'provider_connections',
+        'schedule_runs',
+        'schedules',
         'schema_migrations',
         'task_attachments',
         'task_delegations',
