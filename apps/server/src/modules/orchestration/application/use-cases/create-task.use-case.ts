@@ -20,6 +20,7 @@ import { WorkingDirectoryPolicy } from './working-directory-policy';
 export interface TaskOrigin {
   reviewPolicy: TaskReviewPolicy;
   outputStepId: string | null;
+  isTrial: boolean;
   /** Runs in the transaction that inserts the task: throwing keeps the task from existing. */
   recordTaskInTransaction: (taskId: string) => void;
 }
@@ -62,6 +63,7 @@ export class CreateTaskUseCase {
         previewCommand: request.previewCommand,
         reviewPolicy: origin?.reviewPolicy ?? null,
         outputStepId: origin?.outputStepId ?? null,
+        isTrial: origin?.isTrial ?? false,
       });
       this.taskRepository.insertTask(task);
       origin?.recordTaskInTransaction(task.id);

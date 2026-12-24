@@ -168,3 +168,29 @@ export type TaskReviewPolicy = z.infer<typeof taskReviewPolicySchema>;
 export const SCHEDULE_RUN_TRIGGERS = ['scheduled', 'catch_up', 'manual'] as const;
 export const scheduleRunTriggerSchema = z.enum(SCHEDULE_RUN_TRIGGERS);
 export type ScheduleRunTrigger = z.infer<typeof scheduleRunTriggerSchema>;
+
+export const DELIVERY_ACTION_KINDS = ['http', 'email', 'command'] as const;
+export const deliveryActionKindSchema = z.enum(DELIVERY_ACTION_KINDS);
+export type DeliveryActionKind = z.infer<typeof deliveryActionKindSchema>;
+
+export const DELIVERY_FIELD_KINDS = ['text', 'file'] as const;
+export const deliveryFieldKindSchema = z.enum(DELIVERY_FIELD_KINDS);
+
+/**
+ * draft: waits for the task to succeed. sending: written before the network is touched.
+ * unknown: nobody can tell whether it arrived, only the user decides. trial: never sent.
+ */
+export const DELIVERY_STATUSES = [
+  'draft',
+  'pending',
+  'sending',
+  'sent',
+  'unknown',
+  'failed',
+  'skipped',
+  'trial',
+] as const;
+export const deliveryStatusSchema = z.enum(DELIVERY_STATUSES);
+export type DeliveryStatus = z.infer<typeof deliveryStatusSchema>;
+/** An item in one of these holds its duplicate key: an equal item is not sent. */
+export const KEY_HOLDING_DELIVERY_STATUSES = ['pending', 'sending', 'sent', 'unknown'] as const;

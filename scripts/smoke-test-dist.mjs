@@ -75,8 +75,8 @@ try {
   );
   assertSmokeExpectation(
     runningServer.appliedMigrationVersions.join(',') ===
-      '1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17',
-    'migrations 001-017 applied on a fresh database',
+      '1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18',
+    'migrations 001-018 applied on a fresh database',
   );
 } finally {
   await runningServer.stopServer();

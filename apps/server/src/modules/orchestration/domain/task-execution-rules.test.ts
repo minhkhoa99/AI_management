@@ -218,6 +218,7 @@ describe('buildStepPrompt', () => {
     skills: [],
     knowledge: null,
     canUseNetwork: false,
+    outbox: null,
     unattended: false,
   };
 

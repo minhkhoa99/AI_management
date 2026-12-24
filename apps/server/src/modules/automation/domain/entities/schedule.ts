@@ -1,5 +1,6 @@
 import type {
   CreateTaskRequest,
+  ScheduleDelivery,
   ScheduleRunTrigger,
   ScheduleTiming,
   TaskReviewPolicy,
@@ -13,6 +14,7 @@ export interface ScheduleConfiguration {
   timing: ScheduleTiming;
   reviewPolicy: TaskReviewPolicy;
   outputStepId: string | null;
+  delivery: ScheduleDelivery | null;
   template: CreateTaskRequest;
 }
 
@@ -29,6 +31,8 @@ export interface ScheduleState extends ScheduleConfiguration {
 export interface PlannedRun {
   trigger: ScheduleRunTrigger;
   dueAt: string;
+  /** "Chạy thử": beside the real runs, nothing is sent. */
+  isTrial: boolean;
 }
 
 /** Creates the same task again and again at chosen times. Missed times are caught up once. */
@@ -81,7 +85,7 @@ export class Schedule {
     // Only after the machine's time zone changed can the latest time be before the stored one.
     const dueAt = latest > nextDueAt ? latest : nextDueAt;
     const isLate = now.getTime() - Date.parse(dueAt) > CATCH_UP_THRESHOLD_MS;
-    return { trigger: isLate ? 'catch_up' : 'scheduled', dueAt };
+    return { trigger: isLate ? 'catch_up' : 'scheduled', dueAt, isTrial: false };
   }
 
   completeDueRun(now: Date): void {

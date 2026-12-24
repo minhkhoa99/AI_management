@@ -47,6 +47,8 @@ export interface StepPromptInput {
   knowledge: StepKnowledge | null;
   /** Network allowed and the agent can browse (not Custom API). */
   canUseNetwork: boolean;
+  /** What to write for the schedule to send; null when nothing is sent. */
+  outbox: string | null;
 }
 
 /**
@@ -108,6 +110,7 @@ export function buildStepPrompt(input: StepPromptInput): string {
         : `${describeKnowledge(briefing)}\nBản đầy đủ để tra (grep): ${folder}/lessons.md, ${folder}/code-map.md`,
     );
   }
+  if (input.outbox !== null) sections.push(input.outbox);
   if (input.feedback !== null && input.feedback.trim() !== '') {
     sections.push(`Phản hồi cần xử lý trong lượt này:\n${input.feedback.trim()}`);
   }

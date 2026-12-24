@@ -37,9 +37,10 @@ import {
 } from '../ports/task-execution.ports';
 import { ApprovalRequests } from './approval-requests';
 import { DepartmentHandoff } from './department-handoff';
-import { FinishTaskTurnUseCase } from './finish-task-turn.use-case';
+import { FinishTaskTurnUseCase, TRIAL_SKIPS_USER } from './finish-task-turn.use-case';
 import { SessionEventRecorder } from './session-event-recorder';
 import { StepReviewLauncher } from './step-review-launcher';
+import { TaskOutboxGate } from './task-outbox-gate';
 import { TaskProgression } from './task-progression';
 import { TaskKnowledgeBriefer } from './task-knowledge-briefer';
 import { TaskSplitter } from './task-splitter';
@@ -78,6 +79,7 @@ export class StartTaskTurnUseCase {
     private readonly reviewLauncher: StepReviewLauncher,
     private readonly departmentHandoff: DepartmentHandoff,
     private readonly knowledgeBriefer: TaskKnowledgeBriefer,
+    private readonly outboxGate: TaskOutboxGate,
   ) {}
 
   /** Never rejects: whatever goes wrong fails this task only. */
@@ -152,6 +154,17 @@ export class StartTaskTurnUseCase {
     }
 
     const prepared = this.runPreparer.prepareAgentRun(snapshot);
+    const outbox = this.outboxGate.describeForTurn(task, step?.id ?? null);
+    if (
+      outbox !== null &&
+      (prepared.permissions.accessLevel !== 'edit_workspace' || snapshot.provider === 'custom_api')
+    ) {
+      task.fail(
+        `${snapshot.name} không ghi được nội dung cần gửi: agent làm bước này phải có quyền sửa file và không dùng Custom API.`,
+      );
+      this.taskRepository.updateTask(task);
+      return;
+    }
     if (snapshot.agentId !== state.assigneeAgentId) {
       this.delegationRepository.recordDelegation({
         id: this.idGenerator.generateId(),
@@ -183,6 +196,13 @@ export class StartTaskTurnUseCase {
       forkFromTaskId: state.parentTaskId,
       skills,
     });
+    if (outbox !== null) {
+      await this.taskWorkspace.prepareOutboxFolder(
+        workspace.worktreePath,
+        workspace.agentDirectory,
+        { clear: state.worktreePath === null },
+      );
+    }
     const current = this.taskRepository.findTaskById(taskId);
     if (current === undefined) {
       this.runRegistry.releaseRun(taskId);
@@ -214,6 +234,7 @@ export class StartTaskTurnUseCase {
       knowledge,
       // The engine settings are the ceiling; a Custom API agent cannot browse.
       canUseNetwork: prepared.permissions.networkAccess && snapshot.provider !== 'custom_api',
+      outbox,
     });
     this.launchSession(
       current,
@@ -376,6 +397,7 @@ export class StartTaskTurnUseCase {
       skillManifestPaths: ReadonlyMap<string, string>;
       knowledge: StepKnowledge | null;
       canUseNetwork: boolean;
+      outbox: string | null;
     },
   ): string {
     const state = task.toState();
@@ -428,6 +450,7 @@ export class StartTaskTurnUseCase {
       canEditWorkspace: snapshot.accessLevel === 'edit_workspace',
       knowledge: extras.knowledge,
       canUseNetwork: extras.canUseNetwork,
+      outbox: extras.outbox,
     });
   }
 
@@ -466,6 +489,18 @@ export class StartTaskTurnUseCase {
 
   /** A step the user owns: nothing to run, the user approves what the previous steps did. */
   private askUserForStep(task: Task, step: WorkflowStepState): void {
+    if (task.isTrial) {
+      this.eventLog.recordTaskEvent({
+        taskId: task.id,
+        agentId: null,
+        kind: 'gate_evaluated',
+        payload: { gate: step.gate, passed: true, detail: TRIAL_SKIPS_USER },
+      });
+      task.requeue({ stepId: step.id, retriesUsed: 0 });
+      this.progression.applyGateResult(task, true, null);
+      this.taskRepository.updateTask(task);
+      return;
+    }
     const reports = this.eventLog.listStepReports(task.id);
     const latest = reports.at(-1);
     task.requeue({ stepId: step.id, retriesUsed: task.toState().stepAttempt });

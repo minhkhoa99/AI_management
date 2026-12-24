@@ -148,6 +148,15 @@ export interface TaskWorkspace {
     agentDirectory: string,
     files: { lessonsMarkdown: string; codeMapMarkdown: string } | null,
   ): Promise<string | null>;
+  /**
+   * The folder (kept out of git) where the agent leaves what a schedule sends; `clear` removes
+   * what is in it, such as a folder of that name committed to the project.
+   */
+  prepareOutboxFolder(
+    worktreePath: string,
+    agentDirectory: string,
+    options: { clear: boolean },
+  ): Promise<void>;
   /** Commits everything the agent changed ("mốc"); null when nothing changed. */
   saveCheckpoint(worktreePath: string, message: string): Promise<SavedCheckpoint | null>;
   /**

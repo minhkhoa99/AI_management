@@ -32,6 +32,7 @@ import type {
   TaskWorkspace,
   WorkspaceFile,
 } from '../../application/ports/task-execution.ports';
+import { OUTBOX_FOLDER } from '../../application/ports/task-outbox.port';
 import { resolveInsideWorktree } from '../../domain/workspace-paths';
 
 const GIT_TIMEOUT_MS = 120_000;
@@ -218,6 +219,18 @@ export class GitTaskWorkspace implements TaskWorkspace {
     writeFileSync(path.join(knowledgeDirectory, 'lessons.md'), files.lessonsMarkdown);
     writeFileSync(path.join(knowledgeDirectory, 'code-map.md'), files.codeMapMarkdown);
     return KNOWLEDGE_FOLDER;
+  }
+
+  async prepareOutboxFolder(
+    worktreePath: string,
+    agentDirectory: string,
+    options: { clear: boolean },
+  ): Promise<void> {
+    const outboxDirectory = path.join(agentDirectory, OUTBOX_FOLDER);
+    removeUnlessRealEntry(outboxDirectory, 'directory');
+    if (options.clear) rmSync(outboxDirectory, { recursive: true, force: true });
+    mkdirSync(outboxDirectory, { recursive: true });
+    await this.excludeFromGit(worktreePath, OUTBOX_FOLDER);
   }
 
   async saveCheckpoint(worktreePath: string, message: string): Promise<SavedCheckpoint | null> {

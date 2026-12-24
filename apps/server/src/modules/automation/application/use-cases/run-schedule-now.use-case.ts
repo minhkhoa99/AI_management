@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Schedule as ScheduleDto } from '@aiteam/contracts';
+import { ConflictError } from '../../../../shared/errors/app-error';
 import {
   SCHEDULE_REPOSITORY,
   type ScheduleRepository,
@@ -19,11 +20,25 @@ export class RunScheduleNowUseCase {
     private readonly oldRunWorkspaces: OldRunWorkspaces,
   ) {}
 
-  async runScheduleNow(scheduleId: string): Promise<ScheduleDto> {
+  runScheduleNow(scheduleId: string): Promise<ScheduleDto> {
+    return this.startExtraRun(scheduleId, false);
+  }
+
+  /** "Chạy thử": the agent does its whole part, the items are only shown. */
+  runScheduleTrial(scheduleId: string): Promise<ScheduleDto> {
+    if (requireSchedule(this.scheduleRepository, scheduleId).toState().delivery === null) {
+      throw new ConflictError('Lịch này không gửi gì nên không có gì để chạy thử.', {
+        code: 'SCHEDULE_HAS_NO_DELIVERY',
+      });
+    }
+    return this.startExtraRun(scheduleId, true);
+  }
+
+  private async startExtraRun(scheduleId: string, isTrial: boolean): Promise<ScheduleDto> {
     const now = new Date();
     await this.runLauncher.launchScheduleRun(
       requireSchedule(this.scheduleRepository, scheduleId),
-      { trigger: 'manual', dueAt: now.toISOString() },
+      { trigger: 'manual', dueAt: now.toISOString(), isTrial },
       now,
     );
     // Slow (git) and never rejects: the answer does not wait for it.

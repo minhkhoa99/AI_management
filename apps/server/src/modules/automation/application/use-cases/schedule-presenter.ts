@@ -21,6 +21,7 @@ export class SchedulePresenter {
       timing: state.timing,
       reviewPolicy: state.reviewPolicy,
       outputStepId: state.outputStepId,
+      delivery: state.delivery,
       task: state.template,
       nextDueAt: state.nextDueAt,
       problem: state.problem,

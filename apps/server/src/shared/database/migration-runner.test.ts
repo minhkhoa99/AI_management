@@ -165,6 +165,8 @@ describe('migration 001 initial schema', () => {
         'code_files',
         'code_imports',
         'department_skills',
+        'deliveries',
+        'delivery_actions',
         'departments',
         'knowledge_lessons',
         'line_comments',

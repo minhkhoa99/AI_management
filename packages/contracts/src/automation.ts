@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { scheduleRunTriggerSchema, taskReviewPolicySchema, taskStatusSchema } from './enumerations';
+import { scheduleDeliverySchema } from './delivery';
+import {
+  deliveryStatusSchema,
+  scheduleRunTriggerSchema,
+  taskReviewPolicySchema,
+  taskStatusSchema,
+} from './enumerations';
 import { entityIdSchema } from './organization';
 import { createTaskRequestSchema } from './tasks';
 
@@ -46,6 +52,8 @@ export const saveScheduleRequestSchema = z
     reviewPolicy: taskReviewPolicySchema,
     /** Step a rejected result goes back to; null: the last agent step that is not QC. */
     outputStepId: entityIdSchema.nullable().default(null),
+    /** What to send when the task succeeds; null: nothing. */
+    delivery: scheduleDeliverySchema.nullable().default(null),
     /** Every run creates a task with exactly these fields. */
     task: createTaskRequestSchema,
   })
@@ -58,6 +66,10 @@ export type ToggleScheduleRequest = z.infer<typeof toggleScheduleRequestSchema>;
 export const scheduleRunSchema = z.object({
   id: entityIdSchema,
   trigger: scheduleRunTriggerSchema,
+  /** "Chạy thử": the agent works for real, nothing is ever sent. */
+  isTrial: z.boolean(),
+  /** Items of the run per status; empty when it sends nothing. */
+  deliveryCounts: z.partialRecord(deliveryStatusSchema, z.number().int()),
   dueAt: z.string(),
   createdAt: z.string(),
   /** null: the task was deleted. */
@@ -78,6 +90,7 @@ export const scheduleSchema = z.object({
   timing: scheduleTimingSchema,
   reviewPolicy: taskReviewPolicySchema,
   outputStepId: entityIdSchema.nullable(),
+  delivery: scheduleDeliverySchema.nullable(),
   task: createTaskRequestSchema,
   /** null while the schedule is off. In the past: due, waiting for the previous run. */
   nextDueAt: z.string().nullable(),

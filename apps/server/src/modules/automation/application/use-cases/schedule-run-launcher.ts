@@ -25,25 +25,28 @@ export class ScheduleRunLauncher {
   async launchScheduleRun(schedule: Schedule, plannedRun: PlannedRun, now: Date): Promise<void> {
     const planned = schedule.toState();
     await this.createTaskUseCase.createTask(planned.template, {
-      reviewPolicy: planned.reviewPolicy,
+      // Nobody is asked anything on a trial, whatever the schedule says.
+      reviewPolicy: plannedRun.isTrial ? 'unattended' : planned.reviewPolicy,
       outputStepId: planned.outputStepId,
+      isTrial: plannedRun.isTrial,
       recordTaskInTransaction: (taskId) => {
         // Preparing the task waited for the file system: look again before committing to it.
         const current = requireSchedule(this.scheduleRepository, planned.id);
         if (JSON.stringify(current.toState()) !== JSON.stringify(planned)) {
           throw new ConflictError('Lịch vừa thay đổi. Thử lại.', { code: SCHEDULE_CHANGED });
         }
-        if (this.scheduleRepository.hasUnfinishedRun(planned.id)) {
+        if (this.scheduleRepository.hasUnfinishedRun(planned.id, plannedRun.isTrial)) {
           throw new ConflictError('Lần chạy trước của lịch chưa xong.', {
             code: SCHEDULE_RUN_UNFINISHED,
           });
         }
-        this.scheduleRepository.insertRun(
-          this.idGenerator.generateId(),
-          planned.id,
+        this.scheduleRepository.insertRun({
+          runId: this.idGenerator.generateId(),
+          scheduleId: planned.id,
           taskId,
           plannedRun,
-        );
+          delivery: planned.delivery,
+        });
         if (plannedRun.trigger !== 'manual') {
           current.completeDueRun(now);
           this.scheduleRepository.updateSchedule(current);

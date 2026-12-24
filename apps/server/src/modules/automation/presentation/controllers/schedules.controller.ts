@@ -64,6 +64,11 @@ export class SchedulesController {
     this.deleteScheduleUseCase.deleteSchedule(scheduleId);
   }
 
+  @Post(':scheduleId/trials')
+  runScheduleTrial(@Param('scheduleId', scheduleIdPipe) scheduleId: string): Promise<Schedule> {
+    return this.runScheduleNowUseCase.runScheduleTrial(scheduleId);
+  }
+
   @Post(':scheduleId/runs')
   runScheduleNow(@Param('scheduleId', scheduleIdPipe) scheduleId: string): Promise<Schedule> {
     return this.runScheduleNowUseCase.runScheduleNow(scheduleId);

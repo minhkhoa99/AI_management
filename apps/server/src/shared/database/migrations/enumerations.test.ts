@@ -4,6 +4,8 @@ import {
   APPROVAL_KINDS,
   APPROVAL_STATUSES,
   DELEGATION_REASONS,
+  DELIVERY_ACTION_KINDS,
+  DELIVERY_STATUSES,
   KNOWLEDGE_LESSON_SOURCES,
   LINE_COMMENT_STATUSES,
   SCHEDULE_RUN_TRIGGERS,
@@ -46,6 +48,8 @@ function seedParentRows(database: DatabaseSync): void {
     INSERT INTO checkpoints (id, task_id, sha, message) VALUES ('cp', 'task', 'abc', 'm');
     INSERT INTO schedules (id, department_id, timing_json, anchor_at, template_json, review_policy, next_due_at)
       VALUES ('schedule', 'dept', '{}', '2026-12-24', '{}', 'unattended', '2026-12-25');
+    INSERT INTO delivery_actions (id, name, kind, config_json, fields_json, dedupe_fields_json)
+      VALUES ('action', 'A', 'http', '{}', '[]', '[]');
   `);
 }
 
@@ -303,6 +307,30 @@ const ENUMERATED_COLUMNS: EnumeratedColumn[] = [
           "INSERT INTO schedule_runs (id, schedule_id, run_trigger, due_at) VALUES (?, 'schedule', ?, ?)",
         )
         .run(rowId, value, rowId),
+  },
+  {
+    table: 'delivery_actions',
+    column: 'kind',
+    contractValues: DELIVERY_ACTION_KINDS,
+    invalidValue: 'fax',
+    insertRowWith: (database, value, rowId) =>
+      database
+        .prepare(
+          "INSERT INTO delivery_actions (id, name, kind, config_json, fields_json, dedupe_fields_json) VALUES (?, 'A', ?, '{}', '[]', '[]')",
+        )
+        .run(rowId, value),
+  },
+  {
+    table: 'deliveries',
+    column: 'status',
+    contractValues: DELIVERY_STATUSES,
+    invalidValue: 'lost',
+    insertRowWith: (database, value, rowId) =>
+      database
+        .prepare(
+          "INSERT INTO deliveries (id, action_id, position, fields_json, rendered_json, dedupe_key, status) VALUES (?, 'action', 0, '{}', '{}', ?, ?)",
+        )
+        .run(rowId, rowId, value),
   },
 ];
 

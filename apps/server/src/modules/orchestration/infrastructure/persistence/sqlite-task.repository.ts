@@ -42,13 +42,14 @@ interface TaskRow {
   review_policy: TaskReviewPolicy | null;
   output_step_id: string | null;
   sensitive_declined: number;
+  is_trial: number;
 }
 
 const TASK_COLUMNS = `id, sequence_number, department_id, workflow_id, title, description, criteria,
   priority, assignee_agent_id, current_step_id, status, working_dir, session_ref, test_command,
   engine_snapshot_json, step_attempt, engine_failures, run_after, worktree_path, pending_feedback,
   status_note, base_sha, preview_command, review_pending, handoff_task_id, repository_root,
-  review_policy, output_step_id, sensitive_declined, parent_task_id`;
+  review_policy, output_step_id, sensitive_declined, is_trial, parent_task_id`;
 
 @Injectable()
 export class SqliteTaskRepository implements TaskRepository {
@@ -74,14 +75,14 @@ export class SqliteTaskRepository implements TaskRepository {
       'SELECT COALESCE(MAX(sequence_number), 0) + 1 AS next_number FROM tasks',
     );
     this.insertStatement = database.prepare(
-      `INSERT INTO tasks (${TASK_COLUMNS}) VALUES (${Array.from({ length: 30 }, () => '?').join(', ')})`,
+      `INSERT INTO tasks (${TASK_COLUMNS}) VALUES (${Array.from({ length: 31 }, () => '?').join(', ')})`,
     );
     this.updateStatement = database.prepare(
       `UPDATE tasks SET workflow_id = ?, title = ?, description = ?, criteria = ?, priority = ?,
          assignee_agent_id = ?, current_step_id = ?, status = ?, working_dir = ?, session_ref = ?,
          test_command = ?, engine_snapshot_json = ?, step_attempt = ?, engine_failures = ?,
          run_after = ?, worktree_path = ?, pending_feedback = ?, status_note = ?, base_sha = ?, preview_command = ?, review_pending = ?, handoff_task_id = ?, repository_root = ?,
-         review_policy = ?, output_step_id = ?, sensitive_declined = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         review_policy = ?, output_step_id = ?, sensitive_declined = ?, is_trial = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
        WHERE id = ?`,
     );
     this.deleteStatement = database.prepare('DELETE FROM tasks WHERE id = ?');
@@ -269,6 +270,7 @@ function restoreTask(row: TaskRow): Task {
     reviewPolicy: row.review_policy,
     outputStepId: row.output_step_id,
     sensitiveDeclined: Number(row.sensitive_declined) === 1,
+    isTrial: Number(row.is_trial) === 1,
   });
 }
 
@@ -289,5 +291,6 @@ function executionColumns(state: ReturnType<Task['toState']>) {
     state.reviewPolicy,
     state.outputStepId,
     state.sensitiveDeclined ? 1 : 0,
+    state.isTrial ? 1 : 0,
   ] as const;
 }

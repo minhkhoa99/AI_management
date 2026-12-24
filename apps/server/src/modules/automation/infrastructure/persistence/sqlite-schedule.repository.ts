@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   createTaskRequestSchema,
   FINISHED_TASK_STATUSES,
+  type ScheduleDelivery,
   type ScheduleRun,
   scheduleTimingSchema,
   type ScheduleRunTrigger,
@@ -23,6 +24,8 @@ interface ScheduleRow {
   template_json: string;
   review_policy: TaskReviewPolicy;
   output_step_id: string | null;
+  delivery_action_id: string | null;
+  delivery_limit: number | null;
   next_due_at: string | null;
   problem: string | null;
 }
@@ -31,6 +34,8 @@ interface RunRow {
   id: string;
   run_trigger: ScheduleRunTrigger;
   due_at: string;
+  is_trial: number;
+  counts_json: string;
   created_at: string;
   task_id: string | null;
   sequence_number: number;
@@ -39,10 +44,11 @@ interface RunRow {
 }
 
 const SCHEDULE_COLUMNS =
-  'id, enabled, timing_json, anchor_at, template_json, review_policy, output_step_id, next_due_at, problem';
+  'id, enabled, timing_json, anchor_at, template_json, review_policy, output_step_id, delivery_action_id, delivery_limit, next_due_at, problem';
 const FINISHED_LIST = FINISHED_TASK_STATUSES.map((status) => `'${status}'`).join(', ');
 const UNFINISHED_RUN = `SELECT 1 FROM schedule_runs r JOIN tasks t ON t.id = r.task_id
-  WHERE r.schedule_id = s.id AND t.status NOT IN (${FINISHED_LIST})`;
+  WHERE r.schedule_id = s.id AND t.status NOT IN (${FINISHED_LIST})
+    AND r.is_trial = `;
 
 @Injectable()
 export class SqliteScheduleRepository implements ScheduleRepository {
@@ -64,12 +70,12 @@ export class SqliteScheduleRepository implements ScheduleRepository {
   ) {
     this.insertStatement = database.prepare(
       `INSERT INTO schedules (enabled, timing_json, anchor_at, template_json, review_policy,
-         output_step_id, next_due_at, problem, department_id, id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         output_step_id, delivery_action_id, delivery_limit, next_due_at, problem, department_id, id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     this.updateStatement = database.prepare(
       `UPDATE schedules SET enabled = ?, timing_json = ?, anchor_at = ?, template_json = ?,
-         review_policy = ?, output_step_id = ?, next_due_at = ?, problem = ?, department_id = ?,
+         review_policy = ?, output_step_id = ?, delivery_action_id = ?, delivery_limit = ?, next_due_at = ?, problem = ?, department_id = ?,
          retry_after = NULL
        WHERE id = ?`,
     );
@@ -83,20 +89,24 @@ export class SqliteScheduleRepository implements ScheduleRepository {
     this.selectDueStatement = database.prepare(
       `SELECT s.id FROM schedules s
         WHERE s.next_due_at <= ? AND (s.retry_after IS NULL OR s.retry_after <= ?)
-          AND NOT EXISTS (${UNFINISHED_RUN})
+          AND NOT EXISTS (${UNFINISHED_RUN} 0)
         ORDER BY s.next_due_at`,
     );
     this.recordProblemStatement = database.prepare(
       'UPDATE schedules SET problem = ?, retry_after = ? WHERE id = ?',
     );
     this.insertRunStatement = database.prepare(
-      'INSERT INTO schedule_runs (id, schedule_id, task_id, run_trigger, due_at) VALUES (?, ?, ?, ?, ?)',
+      `INSERT INTO schedule_runs (id, schedule_id, task_id, run_trigger, due_at, is_trial,
+         delivery_action_id, delivery_limit) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     this.unfinishedRunStatement = database.prepare(
-      `SELECT 1 FROM schedules s WHERE s.id = ? AND EXISTS (${UNFINISHED_RUN})`,
+      `SELECT 1 FROM schedules s WHERE s.id = ? AND EXISTS (${UNFINISHED_RUN} ?)`,
     );
     this.selectRunsStatement = database.prepare(
-      `SELECT r.id, r.run_trigger, r.due_at, r.created_at, r.task_id,
+      `SELECT r.id, r.run_trigger, r.due_at, r.created_at, r.task_id, r.is_trial,
+              (SELECT json_group_object(status, items) FROM (
+                SELECT status, COUNT(*) AS items FROM deliveries
+                 WHERE run_id = r.id GROUP BY status)) AS counts_json,
               t.sequence_number, t.status, t.assignee_agent_id
          FROM schedule_runs r LEFT JOIN tasks t ON t.id = r.task_id
         WHERE r.schedule_id = ? ORDER BY r.created_at DESC, r.rowid DESC LIMIT ?`,
@@ -143,13 +153,28 @@ export class SqliteScheduleRepository implements ScheduleRepository {
     this.announceScheduleChange();
   }
 
-  insertRun(runId: string, scheduleId: string, taskId: string, plannedRun: PlannedRun): void {
-    this.insertRunStatement.run(runId, scheduleId, taskId, plannedRun.trigger, plannedRun.dueAt);
+  insertRun(input: {
+    runId: string;
+    scheduleId: string;
+    taskId: string;
+    plannedRun: PlannedRun;
+    delivery: ScheduleDelivery | null;
+  }): void {
+    this.insertRunStatement.run(
+      input.runId,
+      input.scheduleId,
+      input.taskId,
+      input.plannedRun.trigger,
+      input.plannedRun.dueAt,
+      input.plannedRun.isTrial ? 1 : 0,
+      input.delivery?.actionId ?? null,
+      input.delivery?.limit ?? null,
+    );
     this.announceScheduleChange();
   }
 
-  hasUnfinishedRun(scheduleId: string): boolean {
-    return this.unfinishedRunStatement.get(scheduleId) !== undefined;
+  hasUnfinishedRun(scheduleId: string, isTrial = false): boolean {
+    return this.unfinishedRunStatement.get(scheduleId, isTrial ? 1 : 0) !== undefined;
   }
 
   listRuns(scheduleId: string, limit: number): ScheduleRun[] {
@@ -158,6 +183,8 @@ export class SqliteScheduleRepository implements ScheduleRepository {
       id: row.id,
       trigger: row.run_trigger,
       dueAt: row.due_at,
+      isTrial: Number(row.is_trial) === 1,
+      deliveryCounts: JSON.parse(row.counts_json) as ScheduleRun['deliveryCounts'],
       createdAt: row.created_at,
       task:
         row.task_id === null
@@ -199,6 +226,8 @@ function toColumns(schedule: Schedule) {
     JSON.stringify(state.template),
     state.reviewPolicy,
     state.outputStepId,
+    state.delivery?.actionId ?? null,
+    state.delivery?.limit ?? null,
     state.nextDueAt,
     state.problem,
     state.template.departmentId,
@@ -215,6 +244,10 @@ function restoreSchedule(row: ScheduleRow): Schedule {
     template: createTaskRequestSchema.parse(JSON.parse(row.template_json)),
     reviewPolicy: row.review_policy,
     outputStepId: row.output_step_id,
+    delivery:
+      row.delivery_action_id === null
+        ? null
+        : { actionId: row.delivery_action_id, limit: Number(row.delivery_limit) },
     nextDueAt: row.next_due_at,
     problem: row.problem,
   });

@@ -1,6 +1,37 @@
 import { Module } from '@nestjs/common';
 import { DepartmentsModule } from '../departments/departments.module';
 import { OrchestrationModule } from '../orchestration/orchestration.module';
+import { ProvidersModule } from '../providers/providers.module';
+import {
+  DELIVERY_TRANSPORTS,
+  type DeliveryTransport,
+  OUTBOX_FILES,
+} from './application/ports/delivery.ports';
+import { CollectOutboxUseCase } from './application/use-cases/collect-outbox.use-case';
+import {
+  DeleteDeliveryActionUseCase,
+  DeliveryActionPresenter,
+  ListDeliveryActionsUseCase,
+  SaveDeliveryActionUseCase,
+} from './application/use-cases/manage-delivery-action.use-cases';
+import { SendDeliveriesUseCase } from './application/use-cases/send-deliveries.use-case';
+import { SettleDeliveriesUseCase } from './application/use-cases/settle-deliveries.use-case';
+import {
+  FindDeliveryFileUseCase,
+  ListDeliveriesUseCase,
+  ResolveDeliveryUseCase,
+} from './application/use-cases/view-deliveries.use-cases';
+import {
+  DELIVERY_ACTION_REPOSITORY,
+  DELIVERY_REPOSITORY,
+} from './domain/repositories/delivery.repository';
+import { CommandDeliveryTransport } from './infrastructure/adapters/command-delivery.transport';
+import { FsOutboxFiles } from './infrastructure/adapters/fs-outbox-files';
+import { HttpDeliveryTransport } from './infrastructure/adapters/http-delivery.transport';
+import { SmtpDeliveryTransport } from './infrastructure/adapters/smtp-delivery.transport';
+import { SqliteDeliveryActionRepository } from './infrastructure/persistence/sqlite-delivery-action.repository';
+import { SqliteDeliveryRepository } from './infrastructure/persistence/sqlite-delivery.repository';
+import { DeliveriesController } from './presentation/controllers/deliveries.controller';
 import { CreateDueTasksUseCase } from './application/use-cases/create-due-tasks.use-case';
 import {
   CreateScheduleUseCase,
@@ -19,12 +50,33 @@ import { DueSchedulesTrigger } from './infrastructure/adapters/due-schedules.tri
 import { SqliteScheduleRepository } from './infrastructure/persistence/sqlite-schedule.repository';
 import { SchedulesController } from './presentation/controllers/schedules.controller';
 
-/** Schedules that create tasks by themselves. */
+/** Schedules that create tasks by themselves and send what the agents made. */
 @Module({
-  imports: [DepartmentsModule, OrchestrationModule],
-  controllers: [SchedulesController],
+  imports: [DepartmentsModule, OrchestrationModule, ProvidersModule],
+  controllers: [SchedulesController, DeliveriesController],
   providers: [
     { provide: SCHEDULE_REPOSITORY, useClass: SqliteScheduleRepository },
+    { provide: DELIVERY_ACTION_REPOSITORY, useClass: SqliteDeliveryActionRepository },
+    { provide: DELIVERY_REPOSITORY, useClass: SqliteDeliveryRepository },
+    { provide: OUTBOX_FILES, useClass: FsOutboxFiles },
+    HttpDeliveryTransport,
+    SmtpDeliveryTransport,
+    CommandDeliveryTransport,
+    {
+      provide: DELIVERY_TRANSPORTS,
+      inject: [HttpDeliveryTransport, SmtpDeliveryTransport, CommandDeliveryTransport],
+      useFactory: (...transports: DeliveryTransport[]) => transports,
+    },
+    DeliveryActionPresenter,
+    ListDeliveryActionsUseCase,
+    SaveDeliveryActionUseCase,
+    DeleteDeliveryActionUseCase,
+    CollectOutboxUseCase,
+    SettleDeliveriesUseCase,
+    SendDeliveriesUseCase,
+    ListDeliveriesUseCase,
+    ResolveDeliveryUseCase,
+    FindDeliveryFileUseCase,
     SchedulePresenter,
     ScheduleConfigurationPolicy,
     ScheduleRunLauncher,

@@ -63,6 +63,8 @@ export interface TaskState {
   outputStepId: string | null;
   /** Unattended task: sensitive work was already declined once on the current step. */
   sensitiveDeclined: boolean;
+  /** "Chạy thử" of a schedule: steps waiting for the user pass by themselves. */
+  isTrial: boolean;
 }
 
 export interface TaskContent {
@@ -93,6 +95,7 @@ export class Task {
       workingDirectory: string | null;
       reviewPolicy?: TaskReviewPolicy | null;
       outputStepId?: string | null;
+      isTrial?: boolean;
     },
   ): Task {
     return new Task({
@@ -126,6 +129,7 @@ export class Task {
       reviewPolicy: input.reviewPolicy ?? null,
       outputStepId: input.outputStepId ?? null,
       sensitiveDeclined: false,
+      isTrial: input.isTrial ?? false,
     });
   }
 
@@ -155,6 +159,7 @@ export class Task {
       testCommand: null,
       previewCommand: input.parent.previewCommand,
       reviewPolicy: inheritReviewPolicy(input.parent),
+      isTrial: input.parent.isTrial,
     });
     subtask.state.parentTaskId = input.parent.id;
     return subtask;
@@ -187,6 +192,7 @@ export class Task {
       testCommand: input.parent.testCommand,
       previewCommand: input.parent.previewCommand,
       reviewPolicy: inheritReviewPolicy(input.parent),
+      isTrial: input.parent.isTrial,
     });
     child.state.parentTaskId = input.parent.id;
     return child;
@@ -227,6 +233,10 @@ export class Task {
 
   get reviewPolicy(): TaskReviewPolicy | null {
     return this.state.reviewPolicy;
+  }
+
+  get isTrial(): boolean {
+    return this.state.isTrial;
   }
 
   get isSubtask(): boolean {
