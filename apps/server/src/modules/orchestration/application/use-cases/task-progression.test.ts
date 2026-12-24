@@ -253,19 +253,20 @@ describe('TaskProgression.applyGateResult', () => {
       expect(task.status).toBe('succeeded');
     });
 
-    it('does not ask twice when the last step was the user approving', () => {
+    it('does not ask twice when the user passed the last step', () => {
       const { approvalRequests, progression } = setUp();
-      const step = workflow.toState().steps[2];
-      const original = step!.gate;
-      step!.gate = 'user_approval';
-      try {
-        const task = scheduled('approve');
-        progression.applyGateResult(task, true, null);
-        expect(task.status).toBe('succeeded');
-        expect(approvalRequests.requestApproval).not.toHaveBeenCalled();
-      } finally {
-        step!.gate = original;
-      }
+      const task = scheduled('approve');
+      progression.applyGateResult(task, true, null, null, true);
+      expect(task.status).toBe('succeeded');
+      expect(approvalRequests.requestApproval).not.toHaveBeenCalled();
+    });
+
+    it('allows one declined request again after the task succeeded', () => {
+      const task = taskOn('approve');
+      expect(task.declineSensitiveWork()).toBe(true);
+      expect(task.declineSensitiveWork()).toBe(false);
+      task.succeed();
+      expect(task.declineSensitiveWork()).toBe(true);
     });
 
     it('lets subtasks inherit "unattended" only', () => {

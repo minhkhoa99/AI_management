@@ -221,7 +221,8 @@ export class GitTaskWorkspace implements TaskWorkspace {
   }
 
   async saveCheckpoint(worktreePath: string, message: string): Promise<SavedCheckpoint | null> {
-    if (!existsSync(worktreePath)) return null;
+    // Without .git (a removal that stopped halfway) there is nothing left to commit to.
+    if (!existsSync(path.join(worktreePath, '.git'))) return null;
     // Changes to files the project already tracks are always saved, whatever their name. No
     // pathspec: `-u -- .` fails when nothing is tracked yet, and git runs from the worktree root.
     await this.runGit(worktreePath, ['add', '-u']);
@@ -303,7 +304,10 @@ export class GitTaskWorkspace implements TaskWorkspace {
   }
 
   async removeTaskWorkspace(worktreePath: string): Promise<void> {
-    if (!existsSync(worktreePath)) return;
+    if (!existsSync(path.join(worktreePath, '.git'))) {
+      rmSync(worktreePath, { recursive: true, force: true, maxRetries: 3 });
+      return;
+    }
     // Run from the main repository: on Windows git cannot delete a folder it is running in.
     const commonDirectory = (
       await this.runGit(worktreePath, ['rev-parse', '--path-format=absolute', '--git-common-dir'])

@@ -47,7 +47,7 @@ interface ReviewerEngine {
 /**
  * Gate "Cấp trên duyệt": the superior of whoever did the step reviews it in a read-only session
  * and answers pass or fail. Without an available superior (or if the review cannot run), the
- * user approves instead. A review stopped by the reviewer's plan quota waits for the reset and
+ * user approves instead (an unattended task fails). A review stopped by the reviewer's plan quota waits for the reset and
  * is opened again (StartTaskTurnUseCase).
  */
 @Injectable()
@@ -270,6 +270,19 @@ export class StepReviewLauncher {
     workerSummary: string,
     reason: string,
   ): void {
+    if (task.reviewPolicy === 'unattended') {
+      // Waiting for a person would hold the schedule back for good.
+      const note = `Bước "${step.name}": ${reason}. Lịch tự động không có người duyệt thay.`;
+      task.fail(note);
+      this.eventLog.recordTaskEvent({
+        taskId: task.id,
+        agentId: worker.agentId,
+        kind: 'task_failed',
+        payload: { detail: note, stepId: step.id },
+      });
+      this.taskRepository.updateTask(task);
+      return;
+    }
     this.approvalRequests.requestApproval(task, {
       kind: 'step_gate',
       summary: `Bước "${step.name}": ${reason}, chờ bạn duyệt`,

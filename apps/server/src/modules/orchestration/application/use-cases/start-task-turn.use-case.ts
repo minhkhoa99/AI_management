@@ -118,7 +118,8 @@ export class StartTaskTurnUseCase {
       return;
     }
     if (step?.ownerRole === 'department') {
-      this.departmentHandoff.handOffStep(task, step);
+      const sender = await this.restoreReleasedWorktree(task);
+      if (sender !== null) this.departmentHandoff.handOffStep(sender, step);
       return;
     }
 
@@ -227,6 +228,38 @@ export class StartTaskTurnUseCase {
   }
 
   /**
+   * A handoff forks from the task's branch and merges into its worktree: a worktree released to
+   * free disk space is made again first. null when the task was stopped or deleted meanwhile.
+   */
+  private async restoreReleasedWorktree(task: Task): Promise<Task | null> {
+    const state = task.toState();
+    if (state.worktreePath !== null || state.repositoryRoot === null) return task;
+    task.resumeBusyWork();
+    this.taskRepository.updateTask(task);
+    this.runRegistry.reserveRun(task.id, null, 'turn');
+    const workspace = await this.taskWorkspace.prepareTaskWorkspace({
+      taskId: task.id,
+      workingDirectory: state.workingDirectory,
+      worktreePath: null,
+      qaDocuments: this.attachmentRepository.listAttachments(task.id),
+      forkFromTaskId: state.parentTaskId,
+    });
+    const current = this.taskRepository.findTaskById(task.id);
+    if (current === undefined) {
+      this.runRegistry.releaseRun(task.id);
+      return null;
+    }
+    current.rememberWorktree(workspace.worktreePath, workspace.baseSha, workspace.repositoryRoot);
+    this.taskRepository.updateTask(current);
+    if (this.runRegistry.stopReasonOf(task.id) !== null) {
+      await this.finishTaskTurnUseCase.finishTaskTurn(task.id, { kind: 'cancelled' });
+      return null;
+    }
+    this.runRegistry.releaseRun(task.id);
+    return current;
+  }
+
+  /**
    * Opens the superior's review of the current step again (a new read-only session), on the
    * report the worker gave last time. Returns false when that cannot be done: the worker's turn
    * then runs again as for any requeued task.
@@ -247,7 +280,7 @@ export class StartTaskTurnUseCase {
       this.logger.warn({ taskId: task.id }, 'pending review cannot be reopened; step runs again');
       return false;
     }
-    task.startPendingReview();
+    task.resumeBusyWork();
     this.taskRepository.updateTask(task);
     this.runRegistry.reserveRun(task.id, null, 'review');
     const workspace = await this.taskWorkspace.prepareTaskWorkspace({

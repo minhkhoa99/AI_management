@@ -1,11 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AppError } from '../../../../shared/errors/app-error';
 import { APP_LOGGER, type AppLogger } from '../../../../shared/logging/app-logger';
-import { ReleaseTaskWorkspaceUseCase } from '../../../orchestration/application/use-cases/release-task-workspace.use-case';
 import {
   SCHEDULE_REPOSITORY,
   type ScheduleRepository,
 } from '../../domain/repositories/schedule.repository';
+import { OldRunWorkspaces } from './old-run-workspaces';
 import {
   SCHEDULE_CHANGED,
   SCHEDULE_RUN_UNFINISHED,
@@ -13,8 +13,6 @@ import {
 } from './schedule-run-launcher';
 
 const PROBLEM_RETRY_DELAY_MS = 60_000;
-/** Worktrees of older finished runs are removed; their tasks and branches stay. */
-export const KEPT_RUN_WORKSPACES = 20;
 
 /** Called before every scheduling pass: creates the task of each schedule that is due. */
 @Injectable()
@@ -25,7 +23,7 @@ export class CreateDueTasksUseCase {
     @Inject(SCHEDULE_REPOSITORY) private readonly scheduleRepository: ScheduleRepository,
     @Inject(APP_LOGGER) private readonly logger: AppLogger,
     private readonly runLauncher: ScheduleRunLauncher,
-    private readonly releaseTaskWorkspaceUseCase: ReleaseTaskWorkspaceUseCase,
+    private readonly oldRunWorkspaces: OldRunWorkspaces,
   ) {}
 
   /** A schedule that cannot run never holds the others back. */
@@ -36,7 +34,9 @@ export class CreateDueTasksUseCase {
       for (const scheduleId of this.scheduleRepository.listDueScheduleIds(
         new Date().toISOString(),
       )) {
-        if (await this.createDueTask(scheduleId)) await this.releaseOldWorkspaces(scheduleId);
+        if (await this.createDueTask(scheduleId)) {
+          await this.oldRunWorkspaces.releaseOldWorkspaces(scheduleId);
+        }
       }
     } finally {
       this.passInProgress = false;
@@ -66,19 +66,6 @@ export class CreateDueTasksUseCase {
         new Date(now.getTime() + PROBLEM_RETRY_DELAY_MS).toISOString(),
       );
       return false;
-    }
-  }
-
-  private async releaseOldWorkspaces(scheduleId: string): Promise<void> {
-    for (const taskId of this.scheduleRepository.listTaskIdsToRelease(
-      scheduleId,
-      KEPT_RUN_WORKSPACES,
-    )) {
-      try {
-        await this.releaseTaskWorkspaceUseCase.releaseTaskWorkspace(taskId);
-      } catch (error) {
-        this.logger.warn({ err: error, scheduleId, taskId }, 'old run workspace not released');
-      }
     }
   }
 }

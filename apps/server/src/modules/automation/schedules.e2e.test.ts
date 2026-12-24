@@ -21,7 +21,7 @@ import {
   waitFor,
 } from '../../test-support/scripted-engine';
 import { startTestApplication, type TestApplication } from '../../test-support/test-application';
-import { KEPT_RUN_WORKSPACES } from './application/use-cases/create-due-tasks.use-case';
+import { KEPT_RUN_WORKSPACES } from './application/use-cases/old-run-workspaces';
 
 const DAY_MS = 86_400_000;
 /** Local "HH:mm" of a moment. */
@@ -216,6 +216,36 @@ describe('schedules', { timeout: 60_000 }, () => {
     expect(await pendingApprovals()).toEqual([]);
   });
 
+  it('fails an unattended task instead of waiting when no superior can review', async () => {
+    const workflow = (
+      await app.callApi('POST', `/api/departments/${department.id}/workflows`, {
+        name: 'Có duyệt',
+        source: { kind: 'blank' },
+      })
+    ).body as { id: string };
+    const saved = await app.callApi('PUT', `/api/workflows/${workflow.id}/steps`, {
+      steps: [
+        {
+          name: 'Viết',
+          ownerRole: 'dev',
+          gate: 'lead_approval',
+          onFail: 'stop',
+          returnToStepIndex: null,
+          maxRetries: 0,
+          requiredOutput: '',
+        },
+      ],
+    });
+    expect(saved.statusCode, JSON.stringify(saved.body)).toBe(200);
+    const created = await createSchedule({}, { workflowId: workflow.id });
+    await app.callApi('POST', `/api/schedules/${created.id}/runs`);
+    const failed = await waitForRun(created.id, 'failed');
+    expect((await readTask(failed.runs[0]?.task?.id ?? '')).statusNote).toContain(
+      'không có cấp trên đang bật',
+    );
+    expect(await pendingApprovals()).toEqual([]);
+  });
+
   it('shows why a due run could not start and keeps it due', async () => {
     const workflow = (
       await app.callApi('POST', `/api/departments/${department.id}/workflows`, {
@@ -286,7 +316,8 @@ describe('schedules', { timeout: 60_000 }, () => {
       insertRun.run(`filler-${index}`, created.id);
     }
     expect(existsSync(worktree)).toBe(true);
-    makeDue(created.id, new Date(Date.now() - DAY_MS));
+    // Also after "Chạy ngay": a schedule that is off is never due.
+    await app.callApi('POST', `/api/schedules/${created.id}/runs`);
 
     await waitFor(readWorktree, (value) => value === null, 'the old worktree to be released');
     await waitFor(

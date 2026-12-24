@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
-export type TaskRunKind = 'turn' | 'review' | 'tests';
+export type TaskRunKind = 'turn' | 'review' | 'tests' | 'release';
 /** Why a activeRun was stopped on purpose: the task is being deleted, or its agent lost permissions. */
 export type TaskRunStopReason = 'delete' | 'reconfigure' | 'pause';
 
@@ -15,8 +15,8 @@ interface ActiveTaskRun {
 }
 
 /**
- * Work in progress for each task (one at a time): an agent turn, a superior's review or the
- * test command. Every entry takes one of the parallel slots.
+ * Work in progress for each task (one at a time): an agent turn, a superior's review, the test
+ * command or the removal of its worktree. Every entry takes one of the parallel slots.
  */
 @Injectable()
 export class TaskRunRegistry {

@@ -12,6 +12,7 @@ import {
   workflowSchema,
 } from '@aiteam/contracts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ReleaseTaskWorkspaceUseCase } from './application/use-cases/release-task-workspace.use-case';
 import { TASK_REPOSITORY, type TaskRepository } from './domain/repositories/task.repository';
 import {
   agentReport,
@@ -471,7 +472,59 @@ describe('department handoff', () => {
 
     expect(failed.statusNote).toMatch(/^Phòng Review lỗi kỹ thuật/);
     expect(devRequests()).toHaveLength(1);
-  }, 30_000);
+
+    // An old scheduled run gives its worktree back; "Chạy lại" makes it again and hands off.
+    await app.application.get(ReleaseTaskWorkspaceUseCase).releaseTaskWorkspace(task.id);
+    expect(worktreeOf(task.id)).toBeNull();
+    engine.failWith = () => null;
+    engine.respond = () => Promise.resolve(agentReport('pass', 'Đạt'));
+    await app.callApi('POST', `/api/tasks/${task.id}/retries`);
+    await waitFor(
+      () => readTask(task.id),
+      (detail) => detail.status === 'succeeded',
+      'the retried handoff to pass',
+    );
+    expect(devRequests()).toHaveLength(1);
+  }, 60_000);
+
+  it('counts the rejected rounds again after the user rejects the final result', async () => {
+    const devFlow = await saveWorkflow(dev, 'Code và duyệt', [codeStep, handoffStep(review.id)]);
+    const verdicts = ['fail', 'fail', 'pass', 'fail', 'pass'];
+    engine.respond = (request) =>
+      Promise.resolve(
+        request.prompt.includes(HANDED_OFF)
+          ? agentReport(verdicts.shift() ?? 'pass', 'Nhận xét')
+          : agentReport('done', 'Đã code'),
+      );
+    const schedule = (
+      await app.callApi('POST', '/api/schedules', {
+        timing: { kind: 'daily', time: '00:00' },
+        reviewPolicy: 'final_review',
+        task: {
+          departmentId: dev.id,
+          title: 'Trang đăng nhập',
+          priority: 1,
+          workflowId: devFlow.id,
+          workingDirectory: path.join(project, 'shop'),
+        },
+      })
+    ).body as { id: string };
+    await app.callApi('POST', `/api/schedules/${schedule.id}/runs`);
+    const readPending = async () =>
+      approvalListSchema.parse((await app.callApi('GET', '/api/approvals?status=pending')).body);
+    const [first] = await waitFor(readPending, (list) => list.length === 1, 'first final review');
+    await app.callApi('POST', `/api/approvals/${first?.id}/decision`, {
+      approved: false,
+      note: '',
+    });
+    const [second] = await waitFor(
+      readPending,
+      (list) => list.length === 1 && list[0]?.id !== first?.id,
+      'second final review',
+    );
+    expect(second?.kind).toBe('final_review');
+    expect(verdicts).toEqual([]);
+  }, 60_000);
 
   it('fails the parent when its handoff child is deleted', async () => {
     const devFlow = await saveWorkflow(dev, 'Code và duyệt', [codeStep, handoffStep(review.id)]);

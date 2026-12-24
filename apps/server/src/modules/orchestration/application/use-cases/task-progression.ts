@@ -66,12 +66,14 @@ export class TaskProgression {
    * fails. `feedback` is handed to whoever works on the task next. A task handed off by another
    * department ends at its first failed gate: the verdict goes back to that department.
    * With a `lessonSource`, the feedback of a failed gate is kept as a lesson of the repository.
+   * `decidedByUser`: the user judged the gate, so a finished task is not shown to them again.
    */
   applyGateResult(
     task: Task,
     passed: boolean,
     feedback: string | null,
     lessonSource: KnowledgeLessonSource | null = null,
+    decidedByUser = false,
   ): void {
     if (!passed && lessonSource !== null && feedback !== null) {
       this.recordLesson(task, lessonSource, feedback);
@@ -101,8 +103,7 @@ export class TaskProgression {
     switch (decision.kind) {
       case 'advance':
         if (decision.nextStepId === null) {
-          const lastStep = route.steps.find((step) => step.id === state.currentStepId);
-          this.completeTask(task, null, lastStep?.gate === 'user_approval');
+          this.completeTask(task, null, decidedByUser);
         } else {
           // The next step may be someone else: an engine session is not carried over.
           task.forgetEngineSession(null);
@@ -162,8 +163,8 @@ export class TaskProgression {
   }
 
   /** All work is done: a scheduled task under final review waits for the user first. */
-  private completeTask(task: Task, detail: string | null, userJustApproved: boolean): void {
-    if (task.reviewPolicy === 'final_review' && !userJustApproved) {
+  private completeTask(task: Task, detail: string | null, decidedByUser: boolean): void {
+    if (task.reviewPolicy === 'final_review' && !decidedByUser) {
       const report = this.eventLog.listStepReports(task.id).at(-1);
       this.approvalRequests.requestApproval(task, {
         kind: 'final_review',

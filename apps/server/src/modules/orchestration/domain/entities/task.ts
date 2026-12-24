@@ -377,8 +377,8 @@ export class Task {
     return pending;
   }
 
-  /** The reopened review runs: the task is busy again, on the same step and worker. */
-  startPendingReview(): void {
+  /** Busy again on the same step and worker, without a new agent turn (e.g. a reopened review). */
+  resumeBusyWork(): void {
     this.state.status = 'running';
     this.state.runAfter = null;
     this.state.statusNote = null;
@@ -433,6 +433,7 @@ export class Task {
 
   succeed(): void {
     this.state.status = 'succeeded';
+    this.state.sensitiveDeclined = false;
     this.state.reviewPending = false;
     this.state.statusNote = null;
     this.state.pendingFeedback = null;

@@ -98,6 +98,7 @@ export function ScheduleFormPanel({
   const resultSteps = followedSteps.filter(
     (step) => !['user', 'department', 'qc'].includes(step.ownerRole) && step.gate !== 'qc_pass',
   );
+  const handsOff = followedSteps.some((step) => step.ownerRole === 'department');
   const waitsForUser = followedSteps.some((step) => step.gate === 'user_approval');
 
   const changeTemplate = (changes: Partial<TaskTemplate>) => {
@@ -231,6 +232,13 @@ export function ScheduleFormPanel({
         {reviewPolicy === 'unattended' && waitsForUser && (
           <p role="alert" className={styles.problem}>
             Quy trình “{chosenWorkflow?.name}” có bước chờ bạn duyệt, nên lịch vẫn dừng ở bước đó.
+          </p>
+        )}
+
+        {reviewPolicy === 'unattended' && handsOff && (
+          <p className={styles.problem}>
+            Quy trình “{chosenWorkflow?.name}” có bước giao phòng khác. Nếu quy trình của phòng đó
+            có bước chờ bạn duyệt thì lịch dừng ở bước đó.
           </p>
         )}
 
@@ -427,9 +435,16 @@ export function ScheduleFormPanel({
             {formError}
           </span>
         )}
+        {workflows.status === 'error' && (
+          <StatusNotice outcome={{ tone: 'error', error: workflows.error }} />
+        )}
         <StatusNotice outcome={outcome} />
         <div className={controlStyles.buttonRow}>
-          <button type="submit" className={controlStyles.primaryButton} disabled={isPending}>
+          <button
+            type="submit"
+            className={controlStyles.primaryButton}
+            disabled={isPending || workflows.status !== 'success'}
+          >
             Lưu lịch
           </button>
           <button type="button" className={controlStyles.secondaryButton} onClick={onClose}>

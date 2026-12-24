@@ -84,6 +84,7 @@ export class DecideApprovalUseCase {
         approved,
         approved ? null : reason,
         approval.kind === 'step_gate' && note !== null ? 'user_review' : null,
+        true,
       );
     }
     this.taskRepository.updateTask(task);
