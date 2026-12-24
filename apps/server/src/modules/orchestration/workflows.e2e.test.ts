@@ -53,6 +53,7 @@ describe('workflows API', () => {
     expect(workflowTemplateListSchema.parse(response.body).map((template) => template.id)).toEqual([
       'software',
       'content',
+      'video',
       'hotfix',
       'ticket',
     ]);

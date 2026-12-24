@@ -219,6 +219,13 @@ Thiết kế: `docs/superpowers/specs/2026-12-24-automation-design.md`.
 - Lệnh gửi do người dùng viết nên chạy qua shell; dữ liệu agent chỉ đi qua stdin.
 - Log chỉ có id, trạng thái, mã lỗi: không nội dung, người nhận, phản hồi.
 
+### Dựng video
+
+- Skill mẫu "Dựng video" (`apps/server/src/modules/skills/domain/video-skill/`): agent viết HTML từng cảnh,
+  `render-video.skill.mjs` dựng mp4 bằng trình duyệt và ffmpeg có sẵn trên máy. Script được nhúng dạng chữ
+  vào bundle, chỉ agent chạy nó trong worktree; server không chạy. Không thêm thư viện cho việc này.
+- Giữ `--disable-gpu`: có GPU thì mỗi lần chụp mất 1 giây ở Chrome/Edge headless.
+
 ## Lệnh
 
 ```
