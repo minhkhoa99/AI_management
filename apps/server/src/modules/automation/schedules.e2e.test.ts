@@ -27,7 +27,8 @@ const DAY_MS = 86_400_000;
 /** Local "HH:mm" of a moment. */
 const timeOfDay = (moment: Date) => moment.toTimeString().slice(0, 5);
 
-describe('schedules', () => {
+// Every turn commits through real git: slow while the full suite runs in parallel.
+describe('schedules', { timeout: 60_000 }, () => {
   let app: TestApplication;
   let engine: ScriptedEngine;
   let project: string;

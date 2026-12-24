@@ -86,5 +86,7 @@
 }
 
 .textArea {
+  padding-block: 10px;
+  font-family: inherit;
   resize: vertical;
 }

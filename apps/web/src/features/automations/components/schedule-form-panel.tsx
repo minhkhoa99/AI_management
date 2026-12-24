@@ -100,8 +100,10 @@ export function ScheduleFormPanel({
   );
   const waitsForUser = followedSteps.some((step) => step.gate === 'user_approval');
 
-  const changeTemplate = (changes: Partial<TaskTemplate>) =>
+  const changeTemplate = (changes: Partial<TaskTemplate>) => {
     setTemplate((previous) => ({ ...previous, ...changes }));
+    setFormError(null);
+  };
 
   const buildTiming = (): ScheduleTiming => {
     switch (timingKind) {
