@@ -61,7 +61,7 @@ mới phải code thêm); agent tự gửi (agent cầm token, không bảo đ�
 Kiểm tra trong vòng lặp có sẵn (`TaskSchedulerLoop`), sau bước khôi phục lúc khởi động. Với lịch đang bật
 và `next_due_at <= now`:
 
-1. Lần chạy trước chưa kết thúc (`FINISHED_TASK_STATUSES`; chờ duyệt và tạm dừng là chưa kết thúc) → để
+1. Còn bất kỳ lần chạy nào của lịch chưa kết thúc, kể cả lần cũ được chạy lại (`FINISHED_TASK_STATUSES`; chờ duyệt và tạm dừng là chưa kết thúc) → để
    nguyên `next_due_at`. Lần đợi vì vậy luôn chỉ có một.
 2. Ngược lại, trong một transaction: ghi lần chạy với mốc bị lỡ gần nhất (duy nhất theo lịch + mốc), tạo
    task, đặt `next_due_at` = mốc đầu tiên sau hiện tại.
@@ -73,13 +73,17 @@ Không tạo được task (phòng tắt, thư mục không còn…) → ghi lý
 
 ### 4.3 Duyệt
 
-Mỗi lịch có công tắc **Chờ tôi duyệt** (mặc định bật) / **Tự động hoàn toàn**.
+Mỗi lịch có công tắc **Chờ tôi duyệt** (mặc định bật) / **Tự động hoàn toàn**, và một **bước làm ra kết
+quả**: bước agent của quy trình tạo ra code hoặc nội dung (mặc định: bước agent cuối cùng không phải bước
+QC; không có quy trình thì là cả task).
 
-- Bật: task không tự thành `succeeded`; khi xong việc nó tạo yêu cầu duyệt cuối và vào
-  `waiting_approval`. Từ chối → agent làm lại kèm góp ý. Bước cuối của quy trình đã là "Bạn duyệt" thì
-  không hỏi lần hai.
-- Tắt: không thêm bước duyệt. Quy trình được chọn vẫn có hiệu lực; form cảnh báo nếu quy trình đó có
-  bước chờ người dùng, vì lịch sẽ dừng ở đấy.
+- Bật: khi xong việc, task tạo yêu cầu duyệt cuối (loại duyệt mới `final_review`) và vào
+  `waiting_approval`. Từ chối → quay về bước làm ra kết quả kèm góp ý, không giới hạn số lần vì do người
+  dùng quyết. Bước cuối của quy trình đã là "Bạn duyệt" thì không hỏi lần hai, và từ chối ở đó theo luật
+  của quy trình.
+- Tắt: không thêm bước duyệt. Bước "Bạn duyệt" có sẵn trong quy trình vẫn có hiệu lực; form cảnh báo.
+- Tắt mà agent xin duyệt việc nhạy cảm: nền tảng tự từ chối, bảo agent làm tiếp mà không làm việc đó;
+  xin lần hai trong cùng bước thì task `failed`. Không bao giờ tự đồng ý.
 
 ### 4.4 Dọn dẹp
 
@@ -110,9 +114,14 @@ Prompt của task có bước gửi mô tả trường dữ liệu, số mục t
 thư mục này nằm ngoài git và được dọn khi task bắt đầu. Prompt nói rõ: không tự gửi, và ghi outbox không
 phải việc nhạy cảm cần xin duyệt.
 
-Khi agent xong, nền tảng đọc file bằng zod. File đính kèm phải là file thường nằm trong worktree (tối đa
+Thư mục nằm trong worktree của task gốc. Chỉ agent ở bước làm ra kết quả được giao việc ghi file, nên
+agent đó phải có quyền sửa và không dùng Custom API; task con và phòng nhận bàn giao không ghi outbox.
+Lịch có bước gửi mà cấu hình không thoả thì không lưu được.
+
+Mỗi lần bước làm ra kết quả hoàn thành, nền tảng đọc file bằng zod. File đính kèm phải là file thường nằm trong worktree (tối đa
 10 MB mỗi file, 20 MB mỗi mục) và được chép sang thư mục dữ liệu. Bản chụp này là thứ được xem, duyệt và
-gửi; sửa worktree sau đó không đổi nội dung gửi. Sai định dạng → trả lại agent kèm lỗi, tối đa 2 lần rồi
+gửi; sửa worktree sau đó không đổi nội dung gửi. Bước
+chạy lại thì bản chụp mới thay bản cũ. Sai định dạng → trả lại agent kèm lỗi, tối đa 2 lần rồi
 task `failed`. Danh sách rỗng là hợp lệ ("không có gì để gửi").
 
 ### 5.3 Gửi và chống trùng
@@ -130,6 +139,13 @@ trần 50). Mục vượt giới hạn được ghi "Bỏ qua: vượt giới h�
 | `skipped`  | trùng khoá, hoặc vượt giới hạn       | không    |
 | `trial`    | chạy thử, không bao giờ gửi          | không    |
 
+- Khi task `succeeded`, trong cùng transaction: `draft` → `pending` và giữ khoá, hoặc `skipped` nếu trùng.
+  Màn duyệt báo trước mục nào đang trùng. Task `failed` hoặc bị xoá thì xoá `draft`.
+- Mỗi lần chạy chỉ chốt gửi một lần. Task đã xong mà được yêu cầu sửa và chạy lại thì không gửi thêm.
+- Lịch sử gửi và khoá còn nguyên khi xoá task hoặc lịch. Xoá hành động đã có lịch sử là lưu trữ, không xoá
+  dòng. Trường dùng làm khoá bị khoá lại sau lần gửi đầu; muốn đổi thì sao chép thành hành động mới.
+- Nội dung đã dựng được đóng băng trong bản chụp; máy chủ và bí mật luôn lấy cùng nhau từ cấu hình hiện
+  tại lúc gửi.
 - Khoá duy nhất theo (hành động, khoá) bằng unique index một phần, nên hai lịch dùng chung hành động cũng
   không gửi trùng nhau.
 - Chắc chắn chưa gửi (không phân giải được tên, bị từ chối kết nối, HTTP 429, SMTP 4xx): thử lại tối đa 3
@@ -143,8 +159,9 @@ là hai khoá khác nhau; nên chọn trường ổn định (email, URL tin tuy
 
 ### 5.4 Chạy thử
 
-Nút "Chạy thử" chạy trọn phần của agent, bỏ bước duyệt cuối, ghi mục ở `trial` và cho xem nội dung đã
-dựng. Không có đường nào từ `trial` sang gửi.
+Nút "Chạy thử" chạy trọn phần của agent và ghi mục ở `trial`, cho xem nội dung đã dựng. Bỏ qua duyệt cuối
+và mọi bước "Bạn duyệt" (ghi rõ trên nhật ký); việc nhạy cảm bị từ chối như lịch tự động. Lần chạy thử
+không chặn lịch thật. Không có đường nào từ `trial` sang gửi.
 
 ## 6. Phần 3: hành động loại lệnh
 
@@ -177,6 +194,8 @@ Gửi mail tìm việc     Thứ 2–6 08:00 · Tự động        [Bật]
 - Enum, schema ở `packages/contracts`. Migration 017 cho phần 1, 018 cho phần 2, 019 cho phần 3.
 - Cập nhật trực tiếp qua SSE có sẵn.
 - Log chỉ có id, trạng thái, mã lỗi; không ghi nội dung, người nhận hay bí mật.
+- Email: dùng `nodemailer` (bundle vào server) — **chờ chủ dự án đồng ý** vì là thư viện ngoài danh sách.
+- Migration 017 dựng lại bảng `approvals` để thêm `final_review` vào `CHECK`.
 - Kho bí mật dùng lại `AesGcmSecretVault`.
 
 ## 9. Kiểm thử
