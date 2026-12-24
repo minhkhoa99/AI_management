@@ -141,7 +141,8 @@ trần 50). Mục vượt giới hạn được ghi "Bỏ qua: vượt giới h�
 | `trial`    | chạy thử, không bao giờ gửi                        | không    |
 
 - Khi task `succeeded`, trong cùng transaction: `draft` → `pending` và giữ khoá, hoặc `skipped` nếu trùng.
-  Màn duyệt báo trước mục nào đang trùng. Task `failed` hoặc bị xoá thì xoá `draft`.
+  Màn duyệt báo trước mục nào đang trùng. Task bị xoá thì xoá `draft`; task `failed` thì giữ, vì "Chạy lại" có thể
+  hoàn thành mà không làm lại bước ra kết quả.
 - Mỗi lần chạy chỉ chốt gửi một lần. Task đã xong mà được yêu cầu sửa và chạy lại thì không gửi thêm.
 - Lịch sử gửi và khoá còn nguyên khi xoá task hoặc lịch. Xoá hành động đã có lịch sử là lưu trữ, không xoá
   dòng. Trường dùng làm khoá bị khoá lại sau lần gửi đầu; muốn đổi thì sao chép thành hành động mới.
@@ -211,7 +212,7 @@ Gửi mail tìm việc     Thứ 2–6 08:00 · Tự động        [Bật]
 - Enum, schema ở `packages/contracts`. Migration 017 cho phần 1, 018 cho phần 2; phần sau lấy số kế tiếp.
 - Cập nhật trực tiếp qua SSE có sẵn.
 - Log chỉ có id, trạng thái, mã lỗi; không ghi nội dung, người nhận hay bí mật.
-- Email: dùng `nodemailer` (bundle vào server) — **chờ chủ dự án đồng ý** vì là thư viện ngoài danh sách.
+- Email: dùng `nodemailer` (bundle vào server) — chủ dự án đồng ý ngày 2026-12-24.
 - Migration 017 dựng lại bảng `approvals` để thêm `final_review` vào `CHECK`.
 - Kho bí mật dùng lại `AesGcmSecretVault`.
 

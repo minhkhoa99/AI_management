@@ -2,6 +2,8 @@
 
 import { type FormEvent, useState } from 'react';
 import {
+  DELIVERY_LIMIT,
+  type DeliveryAction,
   type Department,
   type SaveScheduleRequest,
   saveScheduleRequestSchema,
@@ -35,6 +37,7 @@ type TaskTemplate = SaveScheduleRequest['task'];
 
 interface ScheduleFormPanelProps {
   departments: readonly Department[];
+  actions: readonly DeliveryAction[];
   /** null: create a schedule. */
   editedSchedule: Schedule | null;
   onClose: () => void;
@@ -42,6 +45,7 @@ interface ScheduleFormPanelProps {
 
 export function ScheduleFormPanel({
   departments,
+  actions,
   editedSchedule,
   onClose,
 }: ScheduleFormPanelProps) {
@@ -78,6 +82,10 @@ export function ScheduleFormPanel({
     editedSchedule?.reviewPolicy ?? 'final_review',
   );
   const [outputStepId, setOutputStepId] = useState(editedSchedule?.outputStepId ?? '');
+  const [actionId, setActionId] = useState(editedSchedule?.delivery?.actionId ?? '');
+  const [deliveryLimit, setDeliveryLimit] = useState<number>(
+    editedSchedule?.delivery?.limit ?? DELIVERY_LIMIT.default,
+  );
   const [formError, setFormError] = useState<string | null>(null);
   const { outcome, isPending, performAction } = useActionOutcome();
 
@@ -124,6 +132,7 @@ export function ScheduleFormPanel({
       reviewPolicy,
       // A step of another workflow (the choice changed) falls back to the automatic one.
       outputStepId: resultSteps.some((step) => step.id === outputStepId) ? outputStepId : null,
+      delivery: actionId === '' ? null : { actionId, limit: deliveryLimit },
       task: template,
     });
     if (!parsed.success) {
@@ -241,6 +250,42 @@ export function ScheduleFormPanel({
             có bước chờ bạn duyệt thì lịch dừng ở bước đó.
           </p>
         )}
+
+        <div className={styles.formGrid}>
+          <label className={controlStyles.field}>
+            Gửi kết quả
+            <select
+              value={actionId}
+              onChange={(event) => setActionId(event.target.value)}
+              className={controlStyles.fieldInput}
+            >
+              <option value="">Không gửi gì</option>
+              {actions.map((action) => (
+                <option key={action.id} value={action.id}>
+                  {action.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {actionId !== '' && (
+            <label className={controlStyles.field}>
+              Gửi tối đa mỗi lần chạy
+              <input
+                type="number"
+                min={DELIVERY_LIMIT.min}
+                max={DELIVERY_LIMIT.max}
+                value={deliveryLimit}
+                onChange={(event) => setDeliveryLimit(Number(event.target.value))}
+                className={controlStyles.fieldInput}
+              />
+            </label>
+          )}
+        </div>
+        <p className={styles.mutedText}>
+          {actionId === ''
+            ? 'Để tự đăng bài hay gửi mail, tạo hành động ở tab Hành động rồi chọn ở đây.'
+            : 'Task xong thì nền tảng tự gửi, mục trùng bị bỏ qua. Nên bấm Chạy thử trước để xem nội dung.'}
+        </p>
 
         <label className={controlStyles.field}>
           Tiêu đề task
@@ -372,9 +417,9 @@ export function ScheduleFormPanel({
               <option value={NO_WORKFLOW}>Không theo quy trình</option>
             </select>
           </label>
-          {reviewPolicy === 'final_review' && resultSteps.length > 1 && (
+          {(reviewPolicy === 'final_review' || actionId !== '') && resultSteps.length > 1 && (
             <label className={controlStyles.field}>
-              Bị từ chối thì quay về bước
+              Bước làm ra kết quả
               <select
                 value={outputStepId}
                 onChange={(event) => setOutputStepId(event.target.value)}

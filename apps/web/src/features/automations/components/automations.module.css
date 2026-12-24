@@ -90,3 +90,58 @@
   font-family: inherit;
   resize: vertical;
 }
+
+.deliveryList {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.delivery {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+
+.previewLines {
+  display: grid;
+  grid-template-columns: minmax(80px, max-content) minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.previewLines dt {
+  color: var(--color-text-muted);
+}
+
+.previewLines dd {
+  margin: 0;
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.fieldRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.fieldRow > input[type='text'],
+.fieldRow > input[type='password'] {
+  flex: 1 1 160px;
+}
+
+.codeArea {
+  composes: textArea;
+  font-family: ui-monospace, Consolas, monospace;
+}

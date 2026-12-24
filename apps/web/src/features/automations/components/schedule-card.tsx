@@ -2,27 +2,45 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import type { Schedule, ScheduleRun } from '@aiteam/contracts';
+import { DELIVERY_STATUSES, type Schedule, type ScheduleRun } from '@aiteam/contracts';
 import { controlStyles, StatusNotice, ToggleSwitch } from '../../../shared/ui/controls';
 import { useActionOutcome } from '../../../shared/ui/use-action-outcome';
 import { SUBTASK_STATUS_LABELS } from '../../tasks/task-labels';
-import { deleteSchedule, runScheduleNow, toggleSchedule } from '../automations-api';
 import {
+  deleteSchedule,
+  runScheduleNow,
+  runScheduleTrial,
+  toggleSchedule,
+} from '../automations-api';
+import {
+  DELIVERY_STATUS_LABELS,
   describeNextRun,
   describeTiming,
   formatMoment,
   RUN_TRIGGER_LABELS,
 } from '../schedule-labels';
 import styles from './automations.module.css';
+import { DeliveryList } from './delivery-list';
 
 interface ScheduleCardProps {
   schedule: Schedule;
   departmentName: string;
+  /** null: the schedule sends nothing. */
+  actionName: string | null;
+  /** Task whose run is shown opened (link from an approval). */
+  openedTaskId: string | null;
   onEdit: () => void;
   onDeleted: () => void;
 }
 
-export function ScheduleCard({ schedule, departmentName, onEdit, onDeleted }: ScheduleCardProps) {
+export function ScheduleCard({
+  schedule,
+  departmentName,
+  actionName,
+  openedTaskId,
+  onEdit,
+  onDeleted,
+}: ScheduleCardProps) {
   const [confirmsDeletion, setConfirmsDeletion] = useState(false);
   const { outcome, isPending, performAction } = useActionOutcome();
   const title = schedule.task.title;
@@ -47,6 +65,7 @@ export function ScheduleCard({ schedule, departmentName, onEdit, onDeleted }: Sc
       <p className={styles.mutedText}>
         {describeTiming(schedule.timing)} · Phòng {departmentName} ·{' '}
         {schedule.reviewPolicy === 'final_review' ? 'Chờ bạn duyệt' : 'Tự động hoàn toàn'}
+        {actionName === null ? '' : ` · Gửi: ${actionName}`}
       </p>
       <p className={styles.mutedText}>{describeNextRun(schedule)}</p>
       {schedule.problem !== null && (
@@ -58,7 +77,11 @@ export function ScheduleCard({ schedule, departmentName, onEdit, onDeleted }: Sc
       {schedule.runs.length > 0 && (
         <ul className={styles.runList} aria-label={`Các lần chạy của ${title}`}>
           {schedule.runs.map((scheduleRun) => (
-            <RunRow key={scheduleRun.id} scheduleRun={scheduleRun} />
+            <RunRow
+              key={scheduleRun.id}
+              scheduleRun={scheduleRun}
+              startsOpened={scheduleRun.task?.id === openedTaskId}
+            />
           ))}
         </ul>
       )}
@@ -104,6 +127,22 @@ export function ScheduleCard({ schedule, departmentName, onEdit, onDeleted }: Sc
           >
             Chạy ngay
           </button>
+          {schedule.delivery !== null && (
+            <button
+              type="button"
+              className={controlStyles.secondaryButton}
+              disabled={isPending}
+              title="Agent làm thật, nội dung chỉ để xem, không gửi"
+              onClick={() =>
+                void performAction(
+                  () => runScheduleTrial(schedule.id),
+                  () => 'Đang chạy thử. Xong thì bấm "Xem nội dung", không có gì được gửi.',
+                )
+              }
+            >
+              Chạy thử
+            </button>
+          )}
           <button type="button" className={controlStyles.secondaryButton} onClick={onEdit}>
             Sửa
           </button>
@@ -120,12 +159,23 @@ export function ScheduleCard({ schedule, departmentName, onEdit, onDeleted }: Sc
   );
 }
 
-function RunRow({ scheduleRun }: { scheduleRun: ScheduleRun }) {
-  const { task } = scheduleRun;
+function RunRow({
+  scheduleRun,
+  startsOpened,
+}: {
+  scheduleRun: ScheduleRun;
+  startsOpened: boolean;
+}) {
+  const [isOpened, setIsOpened] = useState(startsOpened);
+  const { task, deliveryCounts } = scheduleRun;
+  const countTexts = DELIVERY_STATUSES.flatMap((status) => {
+    const count = deliveryCounts[status];
+    return count === undefined ? [] : [`${count} ${DELIVERY_STATUS_LABELS[status]}`];
+  });
   return (
     <li className={styles.runRow}>
       <span className={styles.runMoment}>{formatMoment(scheduleRun.createdAt)}</span>
-      <span>{RUN_TRIGGER_LABELS[scheduleRun.trigger]}</span>
+      <span>{scheduleRun.isTrial ? 'Chạy thử' : RUN_TRIGGER_LABELS[scheduleRun.trigger]}</span>
       {task === null ? (
         <span className={styles.mutedText}>task đã xoá</span>
       ) : (
@@ -135,6 +185,22 @@ function RunRow({ scheduleRun }: { scheduleRun: ScheduleRun }) {
           </span>
           <Link href={buildMonitorHref(task)}>Xem agent</Link>
           <Link href={`/tasks/?task=${encodeURIComponent(task.id)}`}>Chi tiết task</Link>
+        </>
+      )}
+      {countTexts.length > 0 && (
+        <>
+          <span className={deliveryCounts.unknown === undefined ? undefined : styles.problem}>
+            {countTexts.join(' · ')}
+          </span>
+          <button
+            type="button"
+            className={controlStyles.pillButton}
+            aria-expanded={isOpened}
+            onClick={() => setIsOpened(!isOpened)}
+          >
+            {isOpened ? 'Ẩn nội dung' : 'Xem nội dung'}
+          </button>
+          {isOpened && <DeliveryList source={{ kind: 'run', id: scheduleRun.id }} />}
         </>
       )}
     </li>

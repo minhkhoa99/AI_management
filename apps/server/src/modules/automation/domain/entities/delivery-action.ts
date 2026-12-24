@@ -80,7 +80,9 @@ export class DeliveryAction {
     };
   }
 
+  /** Kept for its history only: the stored secrets are not needed any more. */
   archive(): void {
+    this.state.secrets = [];
     this.state.archived = true;
   }
 

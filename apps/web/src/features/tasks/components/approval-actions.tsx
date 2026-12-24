@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import type { Approval } from '@aiteam/contracts';
 import { controlStyles, StatusNotice } from '../../../shared/ui/controls';
@@ -30,6 +31,11 @@ export function ApprovalActions({ approval }: { approval: Approval }) {
       </span>
       <span className={styles.factValue}>{approval.summary}</span>
       <p className={styles.approvalRequest}>{approval.request}</p>
+      {approval.kind === 'final_review' && (
+        <Link href={`/automations/?task=${encodeURIComponent(approval.task.id)}`}>
+          Xem lần chạy và nội dung sẽ gửi
+        </Link>
+      )}
       <label className={controlStyles.field}>
         Ghi chú cho agent (không bắt buộc)
         <input

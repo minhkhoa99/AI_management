@@ -1,4 +1,10 @@
-import type { Schedule, ScheduleRun, ScheduleTiming } from '@aiteam/contracts';
+import type {
+  DeliveryActionKind,
+  DeliveryStatus,
+  Schedule,
+  ScheduleRun,
+  ScheduleTiming,
+} from '@aiteam/contracts';
 
 /** Monday first; values are Date.getDay(). */
 export const WEEKDAY_OPTIONS = [
@@ -15,6 +21,23 @@ export const RUN_TRIGGER_LABELS: Record<ScheduleRun['trigger'], string> = {
   scheduled: 'Đúng giờ',
   catch_up: 'Chạy bù',
   manual: 'Chạy ngay',
+};
+
+export const DELIVERY_STATUS_LABELS: Record<DeliveryStatus, string> = {
+  draft: 'chờ task xong',
+  pending: 'chờ gửi',
+  sending: 'đang gửi',
+  sent: 'đã gửi',
+  unknown: 'cần kiểm tra',
+  failed: 'chưa gửi được',
+  skipped: 'bỏ qua',
+  trial: 'chạy thử',
+};
+
+export const ACTION_KIND_LABELS: Record<DeliveryActionKind, string> = {
+  http: 'Gọi HTTP',
+  email: 'Email (SMTP)',
+  command: 'Lệnh trên máy',
 };
 
 export function describeTiming(timing: ScheduleTiming): string {
