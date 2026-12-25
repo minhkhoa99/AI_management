@@ -1,12 +1,12 @@
--- 020 automation roles: 'automation', 'marketer' and 'video_producer' join AGENT_ROLES and
--- STEP_OWNERS (packages/contracts). Both tables are rebuilt to widen their CHECK (runner:
--- rebuildsTables).
+-- 020 custom roles: agents.role and workflow_steps.owner_role hold a built-in role (AGENT_ROLES) or
+-- a name the user typed, so their CHECK no longer lists values; packages/contracts validates them
+-- (agentRoleSchema, stepOwnerSchema). Both tables are rebuilt (runner: rebuildsTables).
 
 CREATE TABLE agents_rebuilt (
   id             TEXT    PRIMARY KEY,
   name           TEXT    NOT NULL,
   role           TEXT    NOT NULL
-                         CHECK (role IN ('manager', 'pm', 'dev', 'qc', 'designer', 'writer', 'analyst', 'support', 'automation', 'marketer', 'video_producer')),
+                         CHECK (length(role) BETWEEN 1 AND 40 AND role NOT IN ('user', 'department')),
   provider       TEXT    NOT NULL CHECK (provider IN ('claude_code', 'codex', 'antigravity', 'custom_api')),
   connection_id  TEXT    REFERENCES provider_connections (id) ON DELETE RESTRICT,
   model          TEXT,
@@ -30,7 +30,7 @@ CREATE TABLE workflow_steps_rebuilt (
   position              INTEGER NOT NULL CHECK (position >= 0),
   name                  TEXT    NOT NULL,
   owner_role            TEXT    NOT NULL
-                                CHECK (owner_role IN ('manager', 'pm', 'dev', 'qc', 'designer', 'writer', 'analyst', 'support', 'automation', 'marketer', 'video_producer', 'user', 'department')),
+                                CHECK (length(owner_role) BETWEEN 1 AND 40),
   gate                  TEXT    NOT NULL
                                 CHECK (gate IN ('auto', 'tests_pass', 'qc_pass', 'lead_approval', 'user_approval')),
   on_fail               TEXT    NOT NULL CHECK (on_fail IN ('retry', 'return_to_step', 'stop')),

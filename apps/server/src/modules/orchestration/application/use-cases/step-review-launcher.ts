@@ -1,11 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { buildCompletionGoal, type AgentProvider } from '@aiteam/contracts';
+import { type AgentProvider, buildCompletionGoal, describeRole } from '@aiteam/contracts';
 import { APP_LOGGER, type AppLogger } from '../../../../shared/logging/app-logger';
 import {
   AgentSessionSupervisor,
   type TerminalEngineEvent,
 } from '../../../../shared/runtime/agent-session-supervisor';
-import { ROLE_LABELS_FOR_PROMPTS } from '../../domain/role-labels';
 import { formatTaskCode, type Task } from '../../domain/entities/task';
 import type { WorkflowStepState } from '../../domain/entities/workflow';
 import { interpretAgentReport } from '../../domain/agent-report';
@@ -120,7 +119,7 @@ export class StepReviewLauncher {
       requiredOutput: step.requiredOutput,
       workerName: worker.name,
       workerSummary,
-      reviewerRoleLabel: `${ROLE_LABELS_FOR_PROMPTS[superiorSnapshot.role]} ${superiorSnapshot.name}`,
+      reviewerRoleLabel: `${describeRole(superiorSnapshot.role)} ${superiorSnapshot.name}`,
       knowledge: this.knowledgeBriefer.describeReviewKnowledge({
         taskId: task.id,
         repositoryRoot: state.repositoryRoot,

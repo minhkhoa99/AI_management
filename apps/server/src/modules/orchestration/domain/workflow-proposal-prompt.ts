@@ -3,13 +3,14 @@ import {
   WORKFLOW_MAX_STEPS,
   WORKFLOW_STEP_NAME_MAX_LENGTH,
   WORKFLOW_STEP_OUTPUT_MAX_LENGTH,
+  describeRole,
+  isBuiltInRole,
   type AgentRole,
   type StepFailureAction,
   type StepGate,
   type StepOwner,
 } from '@aiteam/contracts';
 import type { WorkflowStepState } from './entities/workflow';
-import { ROLE_LABELS_FOR_PROMPTS } from './role-labels';
 import type { WorkflowStepRunStats } from './workflow-run-stats';
 
 export type WorkflowProposalMode =
@@ -178,7 +179,7 @@ function describeAnswerFormat(): string {
 function describeOwner(owner: StepOwner): string {
   if (owner === 'user') return 'user';
   if (owner === 'department') return 'department (phòng khác)';
-  return `${owner} (${ROLE_LABELS_FOR_PROMPTS[owner]})`;
+  return isBuiltInRole(owner) ? `${owner} (${describeRole(owner)})` : owner;
 }
 
 function quoteAgentText(text: string): string {
@@ -189,7 +190,7 @@ function quoteAgentText(text: string): string {
 }
 
 /** Repeats until stable: removing one tag must not join the pieces around it into another. */
-function stripAiteamTags(text: string): string {
+export function stripAiteamTags(text: string): string {
   let stripped = text;
   for (;;) {
     const next = stripped.replace(AITEAM_TAG_PATTERN, '');

@@ -2,12 +2,16 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
-import type { AgentSummary, Department, DepartmentSkill } from '@aiteam/contracts';
+import {
+  type AgentSummary,
+  type Department,
+  type DepartmentSkill,
+  describeRole,
+} from '@aiteam/contracts';
 import { useApiQuery } from '../../../shared/api/use-api-query';
 import { controlStyles, StatusNotice } from '../../../shared/ui/controls';
 import { useActionOutcome } from '../../../shared/ui/use-action-outcome';
 import { DepartmentTabs } from '../../organization/components/department-tabs';
-import { ROLE_LABELS } from '../../organization/organization-labels';
 import { loadAgents, loadDepartments } from '../../organization/organization-api';
 import { copySkill, deleteSkill, loadDepartmentSkills, setAgentSkills } from '../skills-api';
 import { AddSkillPanel } from './add-skill-panel';
@@ -238,7 +242,7 @@ function AssignmentTable({
               <tr key={agent.id}>
                 <th scope="row">
                   {agent.name}
-                  <span className={styles.mutedText}> · {ROLE_LABELS[agent.role]}</span>
+                  <span className={styles.mutedText}> · {describeRole(agent.role)}</span>
                 </th>
                 {skills.map((skill) => {
                   const assigned = skill.assignedAgentIds.includes(agent.id);

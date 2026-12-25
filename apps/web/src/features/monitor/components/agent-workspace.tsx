@@ -2,12 +2,11 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import type { AgentTile, TaskEvent } from '@aiteam/contracts';
+import { type AgentTile, describeRole, type TaskEvent } from '@aiteam/contracts';
 import { useEventStream } from '../../../shared/api/use-event-stream';
 import { controlStyles, StatusNotice } from '../../../shared/ui/controls';
 import { useActionOutcome } from '../../../shared/ui/use-action-outcome';
 import { AgentAvatar } from '../../organization/components/agent-identity';
-import { ROLE_LABELS } from '../../organization/organization-labels';
 import { pauseTask, resumeTask } from '../monitor-api';
 import { DiffTab } from './diff-tab';
 import { DocsTab } from './docs-tab';
@@ -110,7 +109,7 @@ export function AgentWorkspace({
         <div className={styles.workspaceTitle}>
           <h2 className={styles.workspaceName}>{tile.agent.name}</h2>
           <span className={styles.tileMeta}>
-            {ROLE_LABELS[tile.agent.role]}
+            {describeRole(tile.agent.role)}
             {task === null ? ' · chưa có task' : ` · ${task.code} · ${task.title}`}
           </span>
           {task !== null && task.workingDirectory !== null && (

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { AgentSummary } from '@aiteam/contracts';
+import { type AgentSummary, describeRole } from '@aiteam/contracts';
 import { AGENT_DIRECTORY_QUERY, type AgentDirectoryQuery } from '../ports/agent-directory.query';
 
 export interface AgentListFilter {
@@ -23,7 +23,7 @@ export class ListAgentsUseCase {
     return agents.filter(
       (agent) =>
         normaliseSearchText(agent.name).includes(searchKey) ||
-        normaliseSearchText(agent.role).includes(searchKey),
+        normaliseSearchText(describeRole(agent.role)).includes(searchKey),
     );
   }
 }

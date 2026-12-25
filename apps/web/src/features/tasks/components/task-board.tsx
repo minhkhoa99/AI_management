@@ -1,7 +1,11 @@
-import { TASK_BOARD_COLUMNS, type Department, type TaskSummary } from '@aiteam/contracts';
+import {
+  type Department,
+  describeRole,
+  TASK_BOARD_COLUMNS,
+  type TaskSummary,
+} from '@aiteam/contracts';
 import { StrokeIcon } from '../../../shared/ui/stroke-icon';
 import { AgentAvatar } from '../../organization/components/agent-identity';
-import { ROLE_LABELS } from '../../organization/organization-labels';
 import {
   BOARD_COLUMN_PRESENTATION,
   describeParentTask,
@@ -164,7 +168,7 @@ function TaskCard({
                 available={task.assignee.available}
                 size={24}
               />
-              {task.assignee.name} · {ROLE_LABELS[task.assignee.role]}
+              {task.assignee.name} · {describeRole(task.assignee.role)}
             </>
           )}
         </span>

@@ -29,8 +29,13 @@ it('migration 020 keeps every agent and workflow step, handoffs and return targe
     const before = readRows();
     applyPendingMigrations(database, ALL_MIGRATIONS);
     expect(readRows()).toEqual(before);
-    database.exec("UPDATE agents SET role = 'automation'");
-    database.exec("UPDATE workflow_steps SET owner_role = 'video_producer' WHERE id = 's1'");
+    database.exec("UPDATE agents SET role = 'Tuyển dụng'");
+    database.exec("UPDATE workflow_steps SET owner_role = 'Tuyển dụng' WHERE id = 's1'");
+    for (const role of ['', 'user', 'department']) {
+      expect(() => database.prepare('UPDATE agents SET role = ?').run(role)).toThrow(
+        /CHECK constraint failed/,
+      );
+    }
   } finally {
     database.close();
   }

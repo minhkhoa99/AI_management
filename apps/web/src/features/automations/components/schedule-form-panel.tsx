@@ -5,6 +5,7 @@ import {
   DELIVERY_LIMIT,
   type DeliveryAction,
   type Department,
+  describeRole,
   type SaveScheduleRequest,
   saveScheduleRequestSchema,
   type Schedule,
@@ -17,7 +18,6 @@ import { useApiQuery } from '../../../shared/api/use-api-query';
 import { controlStyles, InlinePanel, StatusNotice } from '../../../shared/ui/controls';
 import { useActionOutcome } from '../../../shared/ui/use-action-outcome';
 import { loadAgents } from '../../organization/organization-api';
-import { ROLE_LABELS } from '../../organization/organization-labels';
 import { PRIORITY_PRESENTATION } from '../../tasks/task-labels';
 import { pickLocalDirectory } from '../../tasks/tasks-api';
 import { loadWorkflows } from '../../workflows/workflows-api';
@@ -382,7 +382,7 @@ export function ScheduleFormPanel({
               <option value="">Trưởng phòng (mặc định)</option>
               {agentList.map((agent) => (
                 <option key={agent.id} value={agent.id}>
-                  {ROLE_LABELS[agent.role]} – {agent.name}
+                  {describeRole(agent.role)} – {agent.name}
                 </option>
               ))}
             </select>

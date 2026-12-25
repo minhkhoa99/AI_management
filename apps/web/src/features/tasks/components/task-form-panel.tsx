@@ -5,13 +5,14 @@ import {
   buildCompletionGoal,
   countQaTestCases,
   createTaskRequestSchema,
+  type Department,
+  describeRole,
   type DirectoryValidation,
   isCountableQaDocument,
   QA_DOCUMENT_EXTENSIONS,
   QA_DOCUMENT_MAX_BYTES,
   qaDocumentNameSchema,
   TASK_PRIORITIES,
-  type Department,
   type TaskDetail,
   type TaskPriority,
   updateTaskRequestSchema,
@@ -21,7 +22,6 @@ import { controlStyles, InlinePanel, StatusNotice } from '../../../shared/ui/con
 import { StrokeIcon } from '../../../shared/ui/stroke-icon';
 import { useActionOutcome } from '../../../shared/ui/use-action-outcome';
 import { loadAgents } from '../../organization/organization-api';
-import { ROLE_LABELS } from '../../organization/organization-labels';
 import { loadWorkflows } from '../../workflows/workflows-api';
 import { formatFileSize, PRIORITY_PRESENTATION, shortenDirectory } from '../task-labels';
 import {
@@ -443,7 +443,7 @@ function TaskForm({
               {isCreating && <option value="">Trưởng phòng (mặc định)</option>}
               {agentList.map((agent) => (
                 <option key={agent.id} value={agent.id}>
-                  {ROLE_LABELS[agent.role]} – {agent.name}
+                  {describeRole(agent.role)} – {agent.name}
                   {agent.enabled && agent.department.enabled ? '' : ' (đang tắt)'}
                 </option>
               ))}

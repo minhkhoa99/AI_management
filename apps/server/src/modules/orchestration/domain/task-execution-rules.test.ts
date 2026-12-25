@@ -150,6 +150,18 @@ describe('chooseStepAgent', () => {
     ).toBe('dev-b');
   });
 
+  it('finds a role the user typed whatever its case', () => {
+    const recruiter = { ...staff[1]!, agentId: 'mai', role: 'Tuyển dụng', positionId: 'p9' };
+    expect(
+      chooseStepAgent({
+        role: 'tuyển Dụng',
+        staff: [...staff, recruiter],
+        currentAssigneeId: null,
+        activeTaskCountByAgent: new Map(),
+      }),
+    ).toBe('mai');
+  });
+
   it('prefers the assignee team, least busy first', () => {
     expect(
       chooseStepAgent({

@@ -20,6 +20,7 @@ import { DepartmentTabs } from '../../organization/components/department-tabs';
 import { AddMemberPanel } from './add-member-panel';
 import { AgentDetailPanel } from './agent-detail-panel';
 import { DepartmentFormPanel } from './department-form-panel';
+import { MemberAiPanel } from './member-ai-panel';
 import { OrgTreeView } from './org-tree-view';
 import styles from './org-screen.module.css';
 
@@ -233,6 +234,7 @@ function DepartmentOrgChart({
 }) {
   const orgTree = useApiQuery(`org-tree:${department.id}`, () => loadOrgTree(department.id));
   const [addMemberUnder, setAddMemberUnder] = useState<string | null | undefined>(undefined);
+  const [isAskingAi, setIsAskingAi] = useState(false);
   const { outcome, isPending, performAction } = useActionOutcome();
   const root = orgTree.status === 'success' ? orgTree.result.root : null;
   const isAddingMember = addMemberUnder !== undefined;
@@ -273,16 +275,26 @@ function DepartmentOrgChart({
         <section aria-label="Sơ đồ phân cấp" className={styles.chartCard}>
           <div className={styles.chartHeader}>
             <h2 className={controlStyles.panelTitle}>Sơ đồ phân cấp {department.name}</h2>
-            <button
-              type="button"
-              className={controlStyles.secondaryButton}
-              onClick={() => setAddMemberUnder(root?.positionId ?? null)}
-            >
-              <span className={styles.buttonIcon}>
-                <StrokeIcon path={PLUS_ICON} size={16} strokeWidth={2} />
-                Thêm thành viên
-              </span>
-            </button>
+            <div className={controlStyles.buttonRow}>
+              <button
+                type="button"
+                className={controlStyles.secondaryButton}
+                onClick={() => setIsAskingAi(true)}
+                disabled={orgTree.status !== 'success'}
+              >
+                AI gợi ý phân cấp
+              </button>
+              <button
+                type="button"
+                className={controlStyles.secondaryButton}
+                onClick={() => setAddMemberUnder(root?.positionId ?? null)}
+              >
+                <span className={styles.buttonIcon}>
+                  <StrokeIcon path={PLUS_ICON} size={16} strokeWidth={2} />
+                  Thêm thành viên
+                </span>
+              </button>
+            </div>
           </div>
           {orgTree.status === 'loading' && <p className={styles.chartEmpty}>Đang tải sơ đồ…</p>}
           {orgTree.status === 'error' && (
@@ -292,7 +304,8 @@ function DepartmentOrgChart({
           )}
           {orgTree.status === 'success' && root === null && (
             <p className={styles.chartEmpty}>
-              Phòng chưa có thành viên. Bấm “Thêm thành viên” để thêm trưởng phòng.
+              Phòng chưa có thành viên. Bấm “Thêm thành viên” để thêm trưởng phòng, hoặc “AI gợi ý
+              phân cấp” để dựng cả phòng.
             </p>
           )}
           {root !== null && (
@@ -339,6 +352,18 @@ function DepartmentOrgChart({
         </section>
 
         <aside className={styles.sidePanels}>
+          {isAskingAi && (
+            <MemberAiPanel
+              departmentId={department.id}
+              departmentName={department.name}
+              root={root}
+              onCreated={(members) => {
+                setIsAskingAi(false);
+                if (members[0] !== undefined) onSelectAgent(members[0].id);
+              }}
+              onClose={() => setIsAskingAi(false)}
+            />
+          )}
           {isAddingMember && (
             <AddMemberPanel
               key={`${department.id}:${addMemberUnder ?? 'head'}`}

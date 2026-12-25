@@ -1,6 +1,8 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put } from '@nestjs/common';
 import {
   type AddDepartmentMemberRequest,
+  type AddMemberBatchRequest,
+  addMemberBatchRequestSchema,
   addDepartmentMemberRequestSchema,
   type AgentDetail,
   type ChangeReportingLineRequest,
@@ -22,6 +24,7 @@ import {
 } from '@aiteam/contracts';
 import { ZodRequestPipe } from '../../../../shared/validation/zod-request.pipe';
 import { AddDepartmentMemberUseCase } from '../../application/use-cases/add-department-member.use-case';
+import { AddMemberBatchUseCase } from '../../application/use-cases/add-member-batch.use-case';
 import { BuildOrgTreeUseCase } from '../../application/use-cases/build-org-tree.use-case';
 import { ChangeTeamModeUseCase } from '../../application/use-cases/change-team-mode.use-case';
 import { ChangeReportingLineUseCase } from '../../application/use-cases/change-reporting-line.use-case';
@@ -49,6 +52,7 @@ export class DepartmentsController {
     private readonly changeTeamModeUseCase: ChangeTeamModeUseCase,
     private readonly buildOrgTreeUseCase: BuildOrgTreeUseCase,
     private readonly addDepartmentMemberUseCase: AddDepartmentMemberUseCase,
+    private readonly addMemberBatchUseCase: AddMemberBatchUseCase,
     private readonly updateDepartmentMemberUseCase: UpdateDepartmentMemberUseCase,
     private readonly changeReportingLineUseCase: ChangeReportingLineUseCase,
     private readonly removeDepartmentMemberUseCase: RemoveDepartmentMemberUseCase,
@@ -112,6 +116,14 @@ export class DepartmentsController {
     @Body(new ZodRequestPipe(addDepartmentMemberRequestSchema)) request: AddDepartmentMemberRequest,
   ): AgentDetail {
     return this.addDepartmentMemberUseCase.addDepartmentMember(departmentId, request);
+  }
+
+  @Post(':departmentId/member-batches')
+  addMemberBatch(
+    @Param('departmentId', departmentIdPipe) departmentId: string,
+    @Body(new ZodRequestPipe(addMemberBatchRequestSchema)) request: AddMemberBatchRequest,
+  ): AgentDetail[] {
+    return this.addMemberBatchUseCase.addMemberBatch(departmentId, request);
   }
 
   @Patch(':departmentId/members/:positionId')

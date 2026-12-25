@@ -5,7 +5,8 @@ import {
   listWorkflowStepProblems,
   STEP_FAILURE_ACTIONS,
   STEP_GATES,
-  STEP_OWNERS,
+  AGENT_ROLES,
+  isSameRole,
   STEP_RETRY_LIMITS,
   type AgentSummary,
   type Department,
@@ -21,12 +22,12 @@ import { useState } from 'react';
 import { StrokeIcon } from '../../../shared/ui/stroke-icon';
 import { controlStyles, StatusNotice, ToggleSwitch } from '../../../shared/ui/controls';
 import { useActionOutcome } from '../../../shared/ui/use-action-outcome';
-import { buildInitials } from '../../organization/organization-labels';
+import { buildInitials, listCustomRoles } from '../../organization/organization-labels';
 import {
   FAILURE_ACTION_LABELS,
   GATE_PRESENTATION,
   RULE_PRESENTATION,
-  STEP_OWNER_LABELS,
+  describeStepOwner,
 } from '../workflow-labels';
 import {
   appendNewStep,
@@ -335,7 +336,7 @@ function ProposalNotesList({ notes }: { notes: ProposalNotes }) {
 }
 
 function agentsWithRole(agents: readonly AgentSummary[], ownerRole: StepOwner): AgentSummary[] {
-  return agents.filter((agent) => agent.role === ownerRole);
+  return agents.filter((agent) => isSameRole(agent.role, ownerRole));
 }
 
 function StepCard({
@@ -363,8 +364,8 @@ function StepCard({
     departments.find((department) => department.id === step.handoffDepartmentId)?.name ??
     'chưa chọn phòng';
   const ownerLabel = isHandoffStep
-    ? `${STEP_OWNER_LABELS.department} · ${handoffDepartmentName}`
-    : STEP_OWNER_LABELS[step.ownerRole];
+    ? `${describeStepOwner('department')} · ${handoffDepartmentName}`
+    : describeStepOwner(step.ownerRole);
   return (
     <button
       type="button"
@@ -443,7 +444,13 @@ function StepForm({
   onMoveLater: () => void;
   onRemove: () => void;
 }) {
-  const ownerChoices: readonly StepOwner[] = STEP_OWNERS;
+  // The step's own role first, so it keeps its spelling when an agent's differs in case only.
+  const ownerChoices: readonly StepOwner[] = [
+    ...AGENT_ROLES,
+    ...listCustomRoles([step.ownerRole, ...departmentAgents.map((agent) => agent.role)]),
+    'user',
+    'department',
+  ];
   const isHandoffStep = step.ownerRole === 'department';
   const gateChoices: readonly StepGate[] =
     step.ownerRole === 'user' ? ['user_approval'] : isHandoffStep ? ['auto'] : STEP_GATES;
@@ -452,9 +459,9 @@ function StepForm({
     ? STEP_FAILURE_ACTIONS.filter((action) => action !== 'retry')
     : STEP_FAILURE_ACTIONS;
   const describeOwner = (owner: StepOwner) => {
-    if (owner === 'user' || owner === 'department') return STEP_OWNER_LABELS[owner];
+    if (owner === 'user' || owner === 'department') return describeStepOwner(owner);
     const names = agentsWithRole(departmentAgents, owner).map((agent) => agent.name);
-    return `${STEP_OWNER_LABELS[owner]} – ${names.length === 0 ? 'chưa có agent' : names.join(', ')}`;
+    return `${describeStepOwner(owner)} – ${names.length === 0 ? 'chưa có agent' : names.join(', ')}`;
   };
 
   return (

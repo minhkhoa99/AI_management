@@ -163,6 +163,65 @@ export const addDepartmentMemberRequestSchema = z
   .strict();
 export type AddDepartmentMemberRequest = z.infer<typeof addDepartmentMemberRequestSchema>;
 
+// ---- Members proposed by AI ------------------------------------------------------------------
+
+export const MEMBER_BATCH_MAX = 12;
+export const ORG_GOAL_MAX_LENGTH = 4000;
+
+/**
+ * A member to create with others. Its superior is a seat of the department (position id) or an
+ * earlier member of the list (index), so the list cannot hold a reporting cycle. Neither: the head
+ * of a department without members.
+ */
+export const memberDraftSchema = z
+  .object({
+    name: agentNameSchema,
+    role: agentRoleSchema,
+    reportsToPositionId: entityIdSchema.nullable(),
+    reportsToIndex: z.number().int().min(0).nullable(),
+  })
+  .strict();
+export type MemberDraft = z.infer<typeof memberDraftSchema>;
+
+const memberEngineShape = addDepartmentMemberRequestSchema.pick({
+  provider: true,
+  connectionId: true,
+  model: true,
+}).shape;
+
+export const proposeMembersRequestSchema = z
+  .object({
+    goal: z.string().trim().min(1, 'Nhập việc phòng này làm').max(ORG_GOAL_MAX_LENGTH),
+    ...memberEngineShape,
+  })
+  .strict();
+export type ProposeMembersRequest = z.infer<typeof proposeMembersRequestSchema>;
+
+/** What the AI suggests; nothing is saved until the user creates the members. */
+export const memberProposalSchema = z.object({
+  members: z.array(memberDraftSchema).min(1).max(MEMBER_BATCH_MAX),
+});
+export type MemberProposal = z.infer<typeof memberProposalSchema>;
+
+export const addMemberBatchRequestSchema = z
+  .object({
+    ...memberEngineShape,
+    members: z.array(memberDraftSchema).min(1).max(MEMBER_BATCH_MAX),
+  })
+  .strict()
+  .refine(
+    ({ members }) =>
+      members.every(
+        (member, index) =>
+          member.reportsToIndex === null ||
+          (member.reportsToIndex < index && member.reportsToPositionId === null),
+      ),
+    'Cấp trên phải là người đã có trong phòng hoặc đứng trước trong danh sách',
+  );
+export type AddMemberBatchRequest = z.infer<typeof addMemberBatchRequestSchema>;
+
+export const agentDetailListSchema = z.array(agentDetailSchema);
+
 export const updateDepartmentMemberRequestSchema = z
   .object({ name: agentNameSchema.optional(), role: agentRoleSchema.optional() })
   .strict()

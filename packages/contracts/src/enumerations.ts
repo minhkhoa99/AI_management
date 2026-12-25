@@ -14,7 +14,7 @@ export const AGENT_PROVIDERS = ['claude_code', 'codex', 'antigravity', 'custom_a
 export const agentProviderSchema = z.enum(AGENT_PROVIDERS);
 export type AgentProvider = z.infer<typeof agentProviderSchema>;
 
-/** Fixed set of agent roles; workflow steps (owner_role) reference the same list. */
+/** Built-in agent roles; the user may also type a role of their own (agentRoleSchema). */
 export const AGENT_ROLES = [
   'manager',
   'pm',
@@ -28,8 +28,71 @@ export const AGENT_ROLES = [
   'marketer',
   'video_producer',
 ] as const;
-export const agentRoleSchema = z.enum(AGENT_ROLES);
-export type AgentRole = z.infer<typeof agentRoleSchema>;
+export type BuiltInAgentRole = (typeof AGENT_ROLES)[number];
+/** A key of AGENT_ROLES, or the name the user typed. Compare with isSameRole. */
+export type AgentRole = string;
+
+const BUILT_IN_ROLE_LABELS: Record<BuiltInAgentRole, string> = {
+  // eslint-disable-next-line id-denylist -- role value from AGENT_ROLES, not a vague name
+  manager: 'Manager',
+  pm: 'PM',
+  dev: 'Dev',
+  qc: 'QC',
+  designer: 'Designer',
+  writer: 'Writer',
+  analyst: 'Analyst',
+  support: 'Support',
+  automation: 'Automation',
+  marketer: 'Marketing',
+  video_producer: 'Video Producer',
+};
+
+export function isBuiltInRole(role: AgentRole): role is BuiltInAgentRole {
+  return (AGENT_ROLES as readonly string[]).includes(role);
+}
+
+/** What people and prompts call the role. */
+export function describeRole(role: AgentRole): string {
+  return isBuiltInRole(role) ? BUILT_IN_ROLE_LABELS[role] : role;
+}
+
+const foldRole = (role: string) => role.toLocaleLowerCase('vi');
+
+export function isSameRole(first: AgentRole, second: AgentRole): boolean {
+  return foldRole(first) === foldRole(second);
+}
+
+export const AGENT_ROLE_MAX_LENGTH = 40;
+
+/** Step owners that are not an agent, and what the UI calls them. */
+const SPECIAL_STEP_OWNERS = ['user', 'department'];
+const NOT_AGENT_ROLES = [...SPECIAL_STEP_OWNERS, 'bạn', 'người dùng', 'phòng khác'];
+
+/** One spelling per role: a built-in key or label typed by hand becomes the key. */
+function normaliseRole(text: string): string {
+  const name = text.normalize('NFC').replace(/\s+/g, ' ').trim();
+  const folded = foldRole(name);
+  const known = AGENT_ROLES.find(
+    (role) => role === folded || foldRole(BUILT_IN_ROLE_LABELS[role]) === folded,
+  );
+  return known ?? (SPECIAL_STEP_OWNERS.includes(folded) ? folded : name);
+}
+
+// Letters, digits and a few signs only: a role goes into prompts as it is.
+const roleNameSchema = z
+  .string()
+  .overwrite(normaliseRole)
+  .min(1, 'Nhập vai trò')
+  .max(AGENT_ROLE_MAX_LENGTH, `Vai trò tối đa ${AGENT_ROLE_MAX_LENGTH} ký tự`)
+  .regex(
+    /^[\p{L}\p{N}][\p{L}\p{M}\p{N} _&/+.-]*$/u,
+    'Vai trò chỉ gồm chữ, số, khoảng trắng và _ & / + . -',
+  );
+
+export const agentRoleSchema = roleNameSchema.refine(
+  (role) => !NOT_AGENT_ROLES.includes(foldRole(role)),
+  'Tên này dành cho người phụ trách đặc biệt, hãy đặt tên vai khác',
+);
 
 /** What an agent may do in its workspace. */
 export const ACCESS_LEVELS = ['read_only', 'edit_workspace'] as const;
@@ -98,9 +161,9 @@ export const STEP_RETRY_LIMITS = { min: 1, max: 5 } as const;
  * agent with that role), the user, or another department. A user-owned step is an approval step
  * (gate user_approval); a department step hands the task to that department (gate auto).
  */
-export const STEP_OWNERS = [...AGENT_ROLES, 'user', 'department'] as const;
-export const stepOwnerSchema = z.enum(STEP_OWNERS);
-export type StepOwner = z.infer<typeof stepOwnerSchema>;
+export const stepOwnerSchema = roleNameSchema;
+/** 'user', 'department' or an AgentRole. */
+export type StepOwner = string;
 
 /**
  * Approval requests: a workflow step's gate, work the agent paused for (sensitive action), or the

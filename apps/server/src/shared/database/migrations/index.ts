@@ -18,7 +18,7 @@ import knowledgeSql from './016_knowledge.sql';
 import schedulesSql from './017_schedules.sql';
 import deliveriesSql from './018_deliveries.sql';
 import youtubeActionSql from './019_youtube_action.sql';
-import automationRolesSql from './020_automation_roles.sql';
+import customRolesSql from './020_custom_roles.sql';
 
 /** Every schema migration, in ascending version order. Append only; never edit a released one. */
 export const ALL_MIGRATIONS: readonly SqlMigration[] = [
@@ -66,5 +66,5 @@ export const ALL_MIGRATIONS: readonly SqlMigration[] = [
   { version: 17, name: 'schedules', sql: schedulesSql, rebuildsTables: true },
   { version: 18, name: 'deliveries', sql: deliveriesSql },
   { version: 19, name: 'youtube-action', sql: youtubeActionSql, rebuildsTables: true },
-  { version: 20, name: 'automation-roles', sql: automationRolesSql, rebuildsTables: true },
+  { version: 20, name: 'custom-roles', sql: customRolesSql, rebuildsTables: true },
 ];

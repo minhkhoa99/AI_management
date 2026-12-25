@@ -1,5 +1,7 @@
 import {
   type AddDepartmentMemberRequest,
+  type AddMemberBatchRequest,
+  agentDetailListSchema,
   agentDetailSchema,
   agentListSchema,
   bulkSetAgentsEnabledResponseSchema,
@@ -7,7 +9,9 @@ import {
   departmentListSchema,
   departmentSchema,
   departmentSummaryListSchema,
+  memberProposalSchema,
   orgTreeSchema,
+  type ProposeMembersRequest,
   type TeamMode,
   type UpdateDepartmentMemberRequest,
   type UpdateDepartmentRequest,
@@ -81,6 +85,25 @@ export const addDepartmentMember = (departmentId: string, request: AddDepartment
       `/api/departments/${encodeId(departmentId)}/members`,
       request,
       agentDetailSchema,
+    ),
+  );
+
+/** AI suggests members; nothing is saved. */
+export const proposeMembers = (departmentId: string, request: ProposeMembersRequest) =>
+  sendApiJson(
+    'POST',
+    `/api/departments/${encodeId(departmentId)}/member-proposals`,
+    request,
+    memberProposalSchema,
+  );
+
+export const addMemberBatch = (departmentId: string, request: AddMemberBatchRequest) =>
+  refreshAfterWrite(
+    sendApiJson(
+      'POST',
+      `/api/departments/${encodeId(departmentId)}/member-batches`,
+      request,
+      agentDetailListSchema,
     ),
   );
 

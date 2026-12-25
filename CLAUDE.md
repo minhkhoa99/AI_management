@@ -36,6 +36,9 @@ Tài liệu gốc: `docs/IMPLEMENTATION_PLAN.md` (kiến trúc, dữ liệu, l�
 - Định nghĩa một lần trong `packages/contracts/src/enumerations.ts` (mảng `as const` + `z.enum`).
 - SQL `CHECK` phải liệt kê đúng các giá trị đó; đổi danh sách = migration mới + sửa contracts cùng lúc.
   `enumerations.test.ts` chèn từng giá trị và so danh sách trong `CHECK` để bắt lệch.
+- Ngoại lệ: vai trò (`agents.role`, `workflow_steps.owner_role`) là khoá trong `AGENT_ROLES` hoặc tên người dùng
+  tự nhập, nên SQL không liệt kê. Luôn nhận qua `agentRoleSchema`/`stepOwnerSchema`, so bằng `isSameRole`, hiện
+  bằng `describeRole`; không so `===` với vai khác ngoài khoá có sẵn, `user`, `department`.
 - Migration đã phát hành không bao giờ sửa; thêm file mới (`NNN_ten.sql` hoặc `.ts`). Migration dựng
   lại bảng đặt `rebuildsTables: true` (runner tắt foreign keys quanh transaction, chạy
   `foreign_key_check` trước khi commit).

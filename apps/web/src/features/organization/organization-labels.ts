@@ -1,19 +1,20 @@
-import type { AgentProvider, AgentRole, TeamMode } from '@aiteam/contracts';
+import {
+  type AgentProvider,
+  type AgentRole,
+  isBuiltInRole,
+  isSameRole,
+  type TeamMode,
+} from '@aiteam/contracts';
 
-export const ROLE_LABELS: Record<AgentRole, string> = {
-  // eslint-disable-next-line id-denylist -- role value from AGENT_ROLES (contracts), not a vague name
-  manager: 'Manager',
-  pm: 'PM',
-  dev: 'Dev',
-  qc: 'QC',
-  designer: 'Designer',
-  writer: 'Writer',
-  analyst: 'Analyst',
-  support: 'Support',
-  automation: 'Automation',
-  marketer: 'Marketing',
-  video_producer: 'Video Producer',
-};
+/** The roles the user typed, each once whatever its case ('user' and 'department' left out). */
+export function listCustomRoles(roles: readonly AgentRole[]): AgentRole[] {
+  const customRoles = roles.filter(
+    (role) => !isBuiltInRole(role) && role !== 'user' && role !== 'department',
+  );
+  return customRoles.filter(
+    (role, index) => customRoles.findIndex((other) => isSameRole(other, role)) === index,
+  );
+}
 
 export interface ProviderPresentation {
   label: string;

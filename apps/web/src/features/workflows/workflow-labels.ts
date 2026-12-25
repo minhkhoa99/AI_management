@@ -1,5 +1,10 @@
-import type { StepFailureAction, StepGate, StepOwner, WorkflowRules } from '@aiteam/contracts';
-import { ROLE_LABELS } from '../organization/organization-labels';
+import {
+  describeRole,
+  type StepFailureAction,
+  type StepGate,
+  type StepOwner,
+  type WorkflowRules,
+} from '@aiteam/contracts';
 
 /** Gate names and pill colours from the design mockup. */
 export const GATE_PRESENTATION: Record<
@@ -19,11 +24,10 @@ export const FAILURE_ACTION_LABELS: Record<StepFailureAction, string> = {
   stop: 'Dừng và báo quản lý',
 };
 
-export const STEP_OWNER_LABELS: Record<StepOwner, string> = {
-  ...ROLE_LABELS,
-  user: 'Bạn (người dùng)',
-  department: 'Phòng khác',
-};
+export function describeStepOwner(owner: StepOwner): string {
+  if (owner === 'user') return 'Bạn (người dùng)';
+  return owner === 'department' ? 'Phòng khác' : describeRole(owner);
+}
 
 export const RULE_PRESENTATION: ReadonlyArray<{
   key: keyof WorkflowRules;

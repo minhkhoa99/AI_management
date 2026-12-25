@@ -1,4 +1,4 @@
-import type { AgentRole } from '@aiteam/contracts';
+import { type AgentRole, isSameRole } from '@aiteam/contracts';
 
 export interface StaffMember {
   agentId: string;
@@ -20,7 +20,9 @@ export function chooseStepAgent(input: {
   currentAssigneeId: string | null;
   activeTaskCountByAgent: ReadonlyMap<string, number>;
 }): string | null {
-  const candidates = input.staff.filter((member) => member.available && member.role === input.role);
+  const candidates = input.staff.filter(
+    (member) => member.available && isSameRole(member.role, input.role),
+  );
   const current = candidates.find((member) => member.agentId === input.currentAssigneeId);
   if (current !== undefined) {
     return current.agentId;

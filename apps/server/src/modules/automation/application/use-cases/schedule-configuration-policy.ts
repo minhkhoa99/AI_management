@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { SaveScheduleRequest } from '@aiteam/contracts';
+import { isSameRole, type SaveScheduleRequest } from '@aiteam/contracts';
 import { ValidationError } from '../../../../shared/errors/app-error';
 import { requireDepartment } from '../../../departments/application/use-cases/department-lookup';
 import {
@@ -84,7 +84,9 @@ export class ScheduleConfigurationPolicy {
     const writers = this.staffDirectory
       .listDepartmentStaff(departmentId)
       .filter((member) =>
-        step === undefined ? member.agentId === assigneeAgentId : member.role === step.ownerRole,
+        step === undefined
+          ? member.agentId === assigneeAgentId
+          : isSameRole(member.role, step.ownerRole),
       )
       .map((member) => this.staffDirectory.readEngineSnapshot(member.agentId));
     if (

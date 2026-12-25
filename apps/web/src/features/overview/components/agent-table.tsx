@@ -2,12 +2,12 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import type { AgentSummary, Department } from '@aiteam/contracts';
+import { type AgentSummary, type Department, describeRole } from '@aiteam/contracts';
 import { controlStyles, StatusNotice, StatusPill, ToggleSwitch } from '../../../shared/ui/controls';
 import { useActionOutcome } from '../../../shared/ui/use-action-outcome';
 import { AgentAvatar, ProviderBadge } from '../../organization/components/agent-identity';
 import { setAgentEnabled, setAgentsEnabled } from '../../organization/organization-api';
-import { buildOrgHref, ROLE_LABELS } from '../../organization/organization-labels';
+import { buildOrgHref } from '../../organization/organization-labels';
 import styles from './overview.module.css';
 
 const ALL_DEPARTMENTS = 'all';
@@ -157,7 +157,7 @@ export function AgentTable({ agents, departments }: AgentTableProps) {
                           >
                             {agent.name}
                           </span>
-                          <span className={styles.agentRole}>{ROLE_LABELS[agent.role]}</span>
+                          <span className={styles.agentRole}>{describeRole(agent.role)}</span>
                         </span>
                       </Link>
                     </td>

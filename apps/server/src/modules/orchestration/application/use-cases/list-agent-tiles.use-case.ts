@@ -2,7 +2,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   FINISHED_TASK_STATUSES,
   resolveTaskBoardColumn,
-  type AgentRole,
+  type BuiltInAgentRole,
+  isBuiltInRole,
   type AgentTile,
   type WorkType,
 } from '@aiteam/contracts';
@@ -14,7 +15,7 @@ import {
 } from '../ports/agent-tile.query';
 import { TaskRunRegistry } from './task-run-registry';
 
-const WORK_TYPE_BY_ROLE: Record<AgentRole, WorkType> = {
+const WORK_TYPE_BY_ROLE: Record<BuiltInAgentRole, WorkType> = {
   // eslint-disable-next-line id-denylist -- role value from AGENT_ROLES (contracts)
   manager: 'plan',
   pm: 'plan',
@@ -55,7 +56,7 @@ export class ListAgentTilesUseCase {
         },
         departmentId: row.departmentId,
         state: resolveTileState(row, runningTaskId !== undefined),
-        workType: WORK_TYPE_BY_ROLE[row.role],
+        workType: isBuiltInRole(row.role) ? WORK_TYPE_BY_ROLE[row.role] : 'support',
         task:
           task === null
             ? null

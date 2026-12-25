@@ -3,9 +3,9 @@
 import Link from 'next/link';
 import { type FormEvent, useState } from 'react';
 import {
-  AGENT_ROLES,
   type AgentDetail,
   type AgentRole,
+  describeRole,
   type OrgTreeNode,
   updateDepartmentMemberRequestSchema,
 } from '@aiteam/contracts';
@@ -20,7 +20,6 @@ import {
   setAgentEnabled,
   updateDepartmentMember,
 } from '../../organization/organization-api';
-import { ROLE_LABELS } from '../../organization/organization-labels';
 import { loadAgentSkills } from '../../skills/skills-api';
 import { AgentBrainForm } from './agent-brain-form';
 import {
@@ -28,6 +27,7 @@ import {
   collectFieldErrors,
   listTreeMembers,
 } from '../org-tree-navigation';
+import { RoleField } from './role-field';
 import styles from './org-screen.module.css';
 
 interface AgentDetailPanelProps {
@@ -76,7 +76,7 @@ function AgentDetailContent({
   const available = agent.enabled && agent.department.enabled;
   const [name, setName] = useState(agent.name);
   const [role, setRole] = useState<AgentRole>(agent.role);
-  const [nameError, setNameError] = useState<string | undefined>();
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [isConfirmingRemoval, setIsConfirmingRemoval] = useState(false);
   const { outcome, isPending, performAction } = useActionOutcome();
 
@@ -90,10 +90,10 @@ function AgentDetailContent({
     event.preventDefault();
     const parsed = updateDepartmentMemberRequestSchema.safeParse({ name, role });
     if (!parsed.success) {
-      setNameError(collectFieldErrors(parsed.error).name);
+      setFieldErrors(collectFieldErrors(parsed.error));
       return;
     }
-    setNameError(undefined);
+    setFieldErrors({});
     await performAction(
       () => updateDepartmentMember(agent.department.id, agent.positionId, parsed.data),
       (updated) => `Đã lưu ${updated.name}.`,
@@ -125,7 +125,7 @@ function AgentDetailContent({
         <div className={styles.detailTitle}>
           <h2 className={controlStyles.panelTitle}>{agent.name}</h2>
           <span className={styles.mutedText}>
-            {ROLE_LABELS[agent.role]} ·{' '}
+            {describeRole(agent.role)} ·{' '}
             {agent.reportsToAgentName === null
               ? 'trưởng phòng'
               : `báo cáo cho ${agent.reportsToAgentName}`}
@@ -187,32 +187,19 @@ function AgentDetailContent({
             onChange={(event) => setName(event.target.value)}
             maxLength={80}
             className={
-              nameError === undefined
+              fieldErrors.name === undefined
                 ? controlStyles.fieldInput
                 : `${controlStyles.fieldInput} ${controlStyles.fieldInputInvalid}`
             }
-            aria-invalid={nameError !== undefined}
+            aria-invalid={fieldErrors.name !== undefined}
           />
         </label>
-        {nameError !== undefined && (
+        {fieldErrors.name !== undefined && (
           <span role="alert" className={controlStyles.fieldError}>
-            {nameError}
+            {fieldErrors.name}
           </span>
         )}
-        <label className={controlStyles.field}>
-          Vai trò
-          <select
-            value={role}
-            onChange={(event) => setRole(event.target.value as AgentRole)}
-            className={controlStyles.fieldInput}
-          >
-            {AGENT_ROLES.map((roleOption) => (
-              <option key={roleOption} value={roleOption}>
-                {ROLE_LABELS[roleOption]}
-              </option>
-            ))}
-          </select>
-        </label>
+        <RoleField role={role} root={root} error={fieldErrors.role} onChange={setRole} />
         <div className={controlStyles.buttonRow}>
           <button type="submit" className={controlStyles.secondaryButton} disabled={isPending}>
             Lưu tên và vai trò
@@ -231,7 +218,7 @@ function AgentDetailContent({
             >
               {managerChoices.map((member) => (
                 <option key={member.positionId} value={member.positionId}>
-                  {member.agent.name} ({ROLE_LABELS[member.agent.role]})
+                  {member.agent.name} ({describeRole(member.agent.role)})
                 </option>
               ))}
             </select>
