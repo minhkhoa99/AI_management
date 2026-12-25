@@ -76,7 +76,7 @@ export const WORKFLOW_TEMPLATES: readonly WorkflowTemplate[] = [
         STOP,
         'Ý chính, đối tượng, lời đọc chia theo cảnh, nguồn của số liệu',
       ),
-      step('Dựng video', 'writer', 'auto', retry(2), 'File mp4 và ảnh xem nhanh các cảnh'),
+      step('Dựng video', 'video_producer', 'auto', retry(2), 'File mp4 và ảnh xem nhanh các cảnh'),
       step(
         'Kiểm tra video',
         'qc',

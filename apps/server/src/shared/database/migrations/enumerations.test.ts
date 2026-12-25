@@ -10,13 +10,11 @@ import {
   LINE_COMMENT_STATUSES,
   SCHEDULE_RUN_TRIGGERS,
   SKILL_SOURCE_KINDS,
-  AGENT_ROLES,
   AGENT_PROVIDERS,
   API_FORMATS,
   LOCAL_ENGINES,
   STEP_FAILURE_ACTIONS,
   STEP_GATES,
-  STEP_OWNERS,
   STEP_RETRY_LIMITS,
   TASK_PRIORITIES,
   TASK_REVIEW_POLICIES,
@@ -74,16 +72,6 @@ const ENUMERATED_COLUMNS: EnumeratedColumn[] = [
         .prepare(
           "INSERT INTO agents (id, name, role, provider, connection_id) VALUES (?, 'A', 'dev', ?, 'conn')",
         )
-        .run(rowId, value),
-  },
-  {
-    table: 'agents',
-    column: 'role',
-    contractValues: AGENT_ROLES,
-    invalidValue: 'Manager',
-    insertRowWith: (database, value, rowId) =>
-      database
-        .prepare("INSERT INTO agents (id, name, role, provider) VALUES (?, 'A', ?, 'codex')")
         .run(rowId, value),
   },
   {
@@ -222,27 +210,6 @@ const ENUMERATED_COLUMNS: EnumeratedColumn[] = [
       database
         .prepare("INSERT INTO task_delegations (id, task_id, reason) VALUES (?, 'task', ?)")
         .run(rowId, value),
-  },
-  {
-    table: 'workflow_steps',
-    column: 'owner_role',
-    contractValues: STEP_OWNERS,
-    invalidValue: 'Bạn',
-    insertRowWith: (database, value, rowId) => {
-      // A handoff step needs a target department and the automatic gate.
-      const isHandoff = value === 'department';
-      database
-        .prepare(
-          "INSERT INTO workflow_steps (id, workflow_id, position, name, owner_role, gate, on_fail, handoff_department_id) VALUES (?, 'flow', ?, 'S', ?, ?, 'stop', ?)",
-        )
-        .run(
-          rowId,
-          nextStepPosition(),
-          value,
-          isHandoff ? 'auto' : 'user_approval',
-          isHandoff ? 'dept' : null,
-        );
-    },
   },
   {
     table: 'workflow_steps',

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { buildCompletionGoal } from '@aiteam/contracts';
+import { type AgentRole, buildCompletionGoal, describeRole } from '@aiteam/contracts';
 import { ID_GENERATOR, type IdGenerator } from '../../../../shared/identifiers/id-generator';
 import { APP_LOGGER, type AppLogger } from '../../../../shared/logging/app-logger';
 import { AgentSessionSupervisor } from '../../../../shared/runtime/agent-session-supervisor';
@@ -14,7 +14,6 @@ import {
   type TaskDelegationRepository,
 } from '../../domain/repositories/task-delegation.repository';
 import { TASK_REPOSITORY, type TaskRepository } from '../../domain/repositories/task.repository';
-import { ROLE_LABELS_FOR_PROMPTS } from '../../domain/role-labels';
 import { chooseStepAgent } from '../../domain/step-assignee';
 import {
   buildStepPrompt,
@@ -147,7 +146,7 @@ export class StartTaskTurnUseCase {
         stepId: step?.id ?? null,
         retriesUsed: state.stepAttempt,
         runAfter: new Date(Date.now() + NO_AGENT_RETRY_DELAY_MS).toISOString(),
-        note: `Chờ một agent ${ROLE_LABELS_FOR_PROMPTS[role]} đang bật trong phòng.`,
+        note: `Chờ một agent ${describeRole(role)} đang bật trong phòng.`,
       });
       this.taskRepository.updateTask(task);
       return;
@@ -389,7 +388,7 @@ export class StartTaskTurnUseCase {
     step: WorkflowStepState | undefined,
     stepCount: number,
     stepIndex: number,
-    snapshot: EngineSnapshot & { name: string; role: keyof typeof ROLE_LABELS_FOR_PROMPTS },
+    snapshot: EngineSnapshot & { name: string; role: AgentRole },
     extras: {
       feedback: string | null;
       qaDocumentPaths: string[];
@@ -426,7 +425,7 @@ export class StartTaskTurnUseCase {
               gate: step.gate,
               requiredOutput: step.requiredOutput,
             },
-      agentRoleLabel: `${ROLE_LABELS_FOR_PROMPTS[snapshot.role]} ${snapshot.name}`,
+      agentRoleLabel: `${describeRole(snapshot.role)} ${snapshot.name}`,
       previousReports: this.eventLog.listStepReports(task.id),
       feedback: extras.feedback,
       // Without a workflow the default rule still applies: sensitive work needs the user.
@@ -436,7 +435,7 @@ export class StartTaskTurnUseCase {
         .listSplitCandidates(task, snapshot.agentId)
         .map((candidate) => ({
           name: candidate.name,
-          roleLabel: ROLE_LABELS_FOR_PROMPTS[candidate.role],
+          roleLabel: describeRole(candidate.role),
         })),
       skills: this.describeSkillsForPrompt(snapshot.provider, extras),
       subtaskOf:

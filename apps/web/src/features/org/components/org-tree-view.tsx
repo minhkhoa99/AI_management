@@ -1,10 +1,9 @@
 'use client';
 
-import type { OrgTreeNode } from '@aiteam/contracts';
+import { describeRole, type OrgTreeNode } from '@aiteam/contracts';
 import { StrokeIcon } from '../../../shared/ui/stroke-icon';
 import { ToggleSwitch } from '../../../shared/ui/controls';
 import { AgentAvatar, ProviderBadge } from '../../organization/components/agent-identity';
-import { ROLE_LABELS } from '../../organization/organization-labels';
 import styles from './org-tree-view.module.css';
 
 const PLUS_ICON = 'M12 5v14M5 12h14';
@@ -49,7 +48,7 @@ function OrgTreeBranch({ node, ...props }: OrgTreeViewProps & { node: OrgTreeNod
           type="button"
           className={styles.memberButton}
           onClick={() => props.onSelectAgent(agent.id)}
-          aria-label={`Chọn ${agent.name}, ${ROLE_LABELS[agent.role]}, ${statusLabel}`}
+          aria-label={`Chọn ${agent.name}, ${describeRole(agent.role)}, ${statusLabel}`}
           aria-pressed={isSelected}
         >
           <AgentAvatar name={agent.name} provider={agent.provider} available={available} />
@@ -62,7 +61,7 @@ function OrgTreeBranch({ node, ...props }: OrgTreeViewProps & { node: OrgTreeNod
               {agent.name}
             </span>
             <span className={styles.memberMeta}>
-              {ROLE_LABELS[agent.role]} · {statusLabel}
+              {describeRole(agent.role)} · {statusLabel}
               {agent.model !== null && ` · ${agent.model}`}
             </span>
           </span>

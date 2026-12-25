@@ -316,3 +316,31 @@
   font-size: 13px;
   color: var(--color-text-soft);
 }
+
+.goalInput {
+  padding-block: 10px;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.draftList {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.draftMember {
+  display: grid;
+  gap: 6px;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--color-border);
+}
+
+.draftFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}

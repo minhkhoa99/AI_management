@@ -269,7 +269,7 @@ Mỗi giai đoạn kết thúc bằng một bản chạy được, có test, đ�
 **Quyết định đã chốt (11/2026):**
 
 - **Điều kiện chuyển bước:** `auto` sang bước sau khi agent báo xong. `tests_pass`: nền tảng chạy lệnh test khai báo cho task trong worktree, exit 0 là đạt. `qc_pass`: agent QC phụ trách bước trả kết luận pass/fail dạng JSON cuối lượt. `lead_approval`: mở phiên riêng cho cấp trên của người làm bước, trả pass/fail (người làm là trưởng phòng thì chuyển thành bạn duyệt). `user_approval`: tạo yêu cầu duyệt cho bạn.
-- **Người làm bước:** `workflow_steps.owner_role` là vai trò (`AGENT_ROLES`) hoặc `user` (`STEP_OWNERS`, migration 006); bước của `user` chỉ dùng `user_approval`. Mỗi bước chọn agent đang bật có đúng vai trò trong phòng, ưu tiên cấp dưới trong chuỗi giao việc, ít việc nhất.
+- **Người làm bước:** `workflow_steps.owner_role` là vai trò (khoá trong `AGENT_ROLES` hoặc tên tự nhập) hoặc `user` (`STEP_OWNERS`, migration 006); bước của `user` chỉ dùng `user_approval`. Mỗi bước chọn agent đang bật có đúng vai trò trong phòng, ưu tiên cấp dưới trong chuỗi giao việc, ít việc nhất.
 - **Giao việc:** một task đi qua các bước; "Giao xuống" là đổi người nhận sang cấp dưới trực tiếp và ghi vào chuỗi giao việc. Task con làm sau Giai đoạn 5 (xem "Sau Giai đoạn 5: task con").
 - **Việc nhạy cảm:** agent kết thúc lượt bằng khối "cần duyệt" → task `waiting_approval`, phiên dừng; duyệt thì tiếp tục bằng `session_ref`, từ chối thì bước coi như không đạt. Lệnh nguy hiểm vẫn bị chặn như Giai đoạn 2. Không dùng MCP permission prompt.
 - **Tài liệu QA:** mỗi file một request `PUT` thân nhị phân, không thêm `@fastify/multipart`. Chỉ đếm kịch bản cho `.md/.txt/.feature/.csv`; `.pdf/.docx/.xlsx` lưu và đưa đường dẫn để agent tự đọc.

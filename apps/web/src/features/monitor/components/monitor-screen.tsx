@@ -1,14 +1,13 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import type { AgentTile, TaskDetail } from '@aiteam/contracts';
+import { type AgentTile, describeRole, type TaskDetail } from '@aiteam/contracts';
 import { useApiQuery } from '../../../shared/api/use-api-query';
 import { useEventStream } from '../../../shared/api/use-event-stream';
 import { controlStyles, StatusNotice } from '../../../shared/ui/controls';
 import { AgentAvatar } from '../../organization/components/agent-identity';
 import { loadDepartments } from '../../organization/organization-api';
 import { loadTaskDetail } from '../../tasks/tasks-api';
-import { ROLE_LABELS } from '../../organization/organization-labels';
 import { loadAgentTiles } from '../monitor-api';
 import { AgentWorkspace, type WorkspaceTab } from './agent-workspace';
 import styles from './monitor.module.css';
@@ -178,7 +177,7 @@ function AgentTileButton({
         <span className={styles.tileName}>
           <span className={styles.tileTitle}>{tile.agent.name}</span>
           <span className={styles.tileMeta}>
-            {ROLE_LABELS[tile.agent.role]} · {departmentName}
+            {describeRole(tile.agent.role)} · {departmentName}
           </span>
         </span>
         <span

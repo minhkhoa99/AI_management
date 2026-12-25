@@ -100,9 +100,10 @@ Ký hiệu cột GĐ: giai đoạn thực hiện trong `IMPLEMENTATION_PLAN.md`.
 | Cây phân cấp dạng khối | `GET /api/departments/:id/org-tree` | `BuildOrgTreeUseCase` · departments | 1 |
 | Nút + trên khối (thêm cấp dưới) | mở form với `reportsTo` điền sẵn | — | 1 |
 | Form thêm thành viên | `POST /api/departments/:id/members` `{ name, role, provider, connectionId?, model?, reportsToPositionId }` | `AddDepartmentMemberUseCase` (tạo agent + ghế trong một transaction) · departments + agents | 1 |
+| Nút "AI gợi ý phân cấp" (xem trước, sửa, rồi tạo) | `POST /api/departments/:id/member-proposals` `{ goal, provider, connectionId?, model? }` (không lưu), `POST /api/departments/:id/member-batches` `{ provider, connectionId?, model?, members }` | `ProposeMembersUseCase` · orchestration, `AddMemberBatchUseCase` · departments | sau 0.6 |
 | Thêm / sửa / xoá phòng | `POST /api/departments` `{ name, color }`, `PATCH /api/departments/:id` `{ name?, color? }`, `DELETE /api/departments/:id` (chặn khi còn thành viên) | `CreateDepartmentUseCase`, `UpdateDepartmentUseCase`, `DeleteDepartmentUseCase` · departments | 1 |
 | Chi tiết agent: thông tin, cấp dưới | `GET /api/agents/:id` | `GetAgentDetailUseCase` · agents | 1 |
-| Chi tiết agent: sửa tên, vai trò | `PATCH /api/departments/:id/members/:positionId` `{ name?, role? }` | `UpdateDepartmentMemberUseCase` · departments | 1 |
+| Chi tiết agent: sửa tên, vai trò | `PATCH /api/departments/:id/members/:positionId` `{ name?, role? }` (vai có sẵn hoặc “Tự nhập…”) | `UpdateDepartmentMemberUseCase` · departments | 1 |
 | Chi tiết agent: đổi cấp trên | `PUT /api/departments/:id/members/:positionId/reports-to` `{ reportsToPositionId }` | `ChangeReportingLineUseCase` (chặn vòng lặp) · departments | 1 |
 | Chi tiết agent: xoá khỏi phòng | `DELETE /api/departments/:id/members/:positionId` (chặn khi còn cấp dưới) | `RemoveDepartmentMemberUseCase` (xoá ghế + agent) · departments | 1 |
 | Chi tiết agent: đổi bộ não và quyền (provider, kết nối, model, quyền trong thư mục, mạng) | `PATCH /api/agents/:id/configuration` (phát `AgentConfigurationChanged`) | `ChangeAgentConfigurationUseCase` · agents | 2 |
@@ -112,7 +113,7 @@ Ký hiệu cột GĐ: giai đoạn thực hiện trong `IMPLEMENTATION_PLAN.md`.
 
 Quy tắc domain cần test: không tạo vòng lặp báo cáo; một ghế chỉ có một agent; tắt phòng thì task mới bị từ chối.
 
-Đã chốt ở Giai đoạn 1: mỗi thành viên = một ghế + một agent (tạo/xoá cùng nhau); mỗi phòng đúng một trưởng phòng (gốc), người khác báo cáo cho thành viên cùng phòng; vai trò là danh sách cố định `AGENT_ROLES`; xoá agent còn cấp dưới hoặc phòng còn thành viên đều bị chặn; tắt phòng giữ nguyên cờ bật/tắt riêng của từng agent. Custom API chỉ chọn được khi có kết nối (Giai đoạn 2).
+Đã chốt ở Giai đoạn 1: mỗi thành viên = một ghế + một agent (tạo/xoá cùng nhau); mỗi phòng đúng một trưởng phòng (gốc), người khác báo cáo cho thành viên cùng phòng; vai trò là khoá trong `AGENT_ROLES` hoặc tên tự nhập (đổi ngày 25/12/2026); xoá agent còn cấp dưới hoặc phòng còn thành viên đều bị chặn; tắt phòng giữ nguyên cờ bật/tắt riêng của từng agent. Custom API chỉ chọn được khi có kết nối (Giai đoạn 2).
 
 ### 4.4 Quy trình `/workflows?dept=&workflow=`
 
@@ -129,7 +130,7 @@ Quy tắc domain cần test: không tạo vòng lặp báo cáo; một ghế ch�
 | Luật chung, bắt buộc tuân theo | `PATCH /api/workflows/:id/rules` | `UpdateWorkflowRulesUseCase` · orchestration | 3 |
 | Nhãn "T-142 đang ở bước này" | lấy từ `GET /api/tasks?workflowId=` | đã có ở 4.5 | 3 |
 
-Đã chốt ở Giai đoạn 3: người phụ trách bước là vai trò hoặc "Bạn" (`STEP_OWNERS`); bước quay lại được gửi bằng chỉ số bước đứng trước (`returnToStepIndex`), bước giữ `id` khi sửa; bật/tắt "Bắt buộc tuân theo" và luật chung lưu ngay, chuỗi bước chỉ lưu khi bấm "Lưu quy trình" (nút này nằm trên khung các bước thay vì thanh trên cùng). Luật "Ghi log mọi bước" bỏ (luôn ghi), "Dừng khi vượt ngân sách" để Giai đoạn 5. Chế độ team: `PATCH /api/departments/:id/team-mode`, chỉ Orchestrator chọn được.
+Đã chốt ở Giai đoạn 3: người phụ trách bước là vai trò hoặc "Bạn"; bước quay lại được gửi bằng chỉ số bước đứng trước (`returnToStepIndex`), bước giữ `id` khi sửa; bật/tắt "Bắt buộc tuân theo" và luật chung lưu ngay, chuỗi bước chỉ lưu khi bấm "Lưu quy trình" (nút này nằm trên khung các bước thay vì thanh trên cùng). Luật "Ghi log mọi bước" bỏ (luôn ghi), "Dừng khi vượt ngân sách" để Giai đoạn 5. Chế độ team: `PATCH /api/departments/:id/team-mode`, chỉ Orchestrator chọn được.
 
 ### 4.5 Task `/tasks?dept=&task=`
 

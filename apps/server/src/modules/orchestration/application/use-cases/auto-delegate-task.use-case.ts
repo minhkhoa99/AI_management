@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { TaskDetail } from '@aiteam/contracts';
+import { isSameRole, type TaskDetail } from '@aiteam/contracts';
 import { ConflictError } from '../../../../shared/errors/app-error';
 import { leastBusy } from '../../domain/step-assignee';
 import { STAFF_DIRECTORY, type StaffDirectory } from '../ports/task-execution.ports';
@@ -24,7 +24,9 @@ export class AutoDelegateByWorkloadUseCase {
       .resolveTaskRoute(state.workflowId)
       ?.steps.find((step) => step.id === state.currentStepId)?.ownerRole;
     const targets = this.taskHandover.listDelegationTargets(task);
-    const matching = targets.filter((member) => member.role === stepRole);
+    const matching = targets.filter(
+      (member) => stepRole !== undefined && isSameRole(member.role, stepRole),
+    );
     const chosen = leastBusy(
       matching.length > 0 ? matching : targets,
       this.staffDirectory.countActiveTasksByAgent(state.departmentId),

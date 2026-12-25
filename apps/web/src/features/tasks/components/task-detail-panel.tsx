@@ -2,14 +2,18 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import type { Department, TaskDetail, TaskSummary } from '@aiteam/contracts';
+import {
+  type Department,
+  describeRole,
+  type TaskDetail,
+  type TaskSummary,
+} from '@aiteam/contracts';
 import { ApiRequestError } from '../../../shared/api/api-client';
 import { useApiQuery } from '../../../shared/api/use-api-query';
 import { useEventStream } from '../../../shared/api/use-event-stream';
 import { controlStyles, StatusNotice } from '../../../shared/ui/controls';
 import { useActionOutcome } from '../../../shared/ui/use-action-outcome';
 import { AgentAvatar } from '../../organization/components/agent-identity';
-import { ROLE_LABELS } from '../../organization/organization-labels';
 import { GATE_PRESENTATION } from '../../workflows/workflow-labels';
 import {
   BOARD_COLUMN_PRESENTATION,
@@ -247,7 +251,7 @@ function DelegationControls({ detail }: { detail: TaskDetail }) {
           >
             {detail.delegationTargets.map((agent) => (
               <option key={agent.id} value={agent.id}>
-                {ROLE_LABELS[agent.role]} – {agent.name}
+                {describeRole(agent.role)} – {agent.name}
               </option>
             ))}
           </select>
@@ -372,7 +376,7 @@ function DelegationChain({ detail }: { detail: TaskDetail }) {
                   />
                 )}
                 {name}
-                {agent === undefined ? '' : ` · ${ROLE_LABELS[agent.role]}`}
+                {agent === undefined ? '' : ` · ${describeRole(agent.role)}`}
               </li>
             );
           })}

@@ -130,6 +130,8 @@ import { SqliteWorkflowTaskUsage } from './infrastructure/persistence/sqlite-wor
 import { SqliteWorkflowRepository } from './infrastructure/persistence/sqlite-workflow.repository';
 import { WorkflowsController } from './presentation/controllers/workflows.controller';
 import { WORKFLOW_RUN_HISTORY_QUERY } from './application/ports/workflow-run-history.query';
+import { ProposeMembersUseCase } from './application/use-cases/propose-members.use-case';
+import { MemberProposalsController } from './presentation/controllers/member-proposals.controller';
 import { DraftWorkflowStepsUseCase } from './application/use-cases/draft-workflow-steps.use-case';
 import { ProposeWorkflowOptimizationUseCase } from './application/use-cases/propose-workflow-optimization.use-case';
 import { WorkflowProposalAuthor } from './application/use-cases/workflow-proposal-author';
@@ -159,6 +161,7 @@ import { SkillsModule } from '../skills/skills.module';
     ApprovalsController,
     MonitorController,
     PreviewController,
+    MemberProposalsController,
   ],
   providers: [
     { provide: TASK_RECOVERY_REPOSITORY, useClass: SqliteTaskRecoveryRepository },
@@ -197,6 +200,7 @@ import { SkillsModule } from '../skills/skills.module';
     { provide: WORKFLOW_RUN_HISTORY_QUERY, useClass: SqliteWorkflowRunHistoryQuery },
     WorkflowProposalAuthor,
     DraftWorkflowStepsUseCase,
+    ProposeMembersUseCase,
     ProposeWorkflowOptimizationUseCase,
     WorkingDirectoryPolicy,
     TaskPlacementPolicy,

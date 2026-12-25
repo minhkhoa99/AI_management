@@ -3,6 +3,8 @@ import {
   WORKFLOW_STEP_NAME_MAX_LENGTH,
   workflowProposalSchema,
   workflowProposalStepSchema,
+  describeRole,
+  isSameRole,
   type AgentRole,
   type StepOwner,
   type WorkflowProposal,
@@ -10,7 +12,6 @@ import {
 } from '@aiteam/contracts';
 import { z } from 'zod';
 import { EngineUnavailableError } from '../../../shared/errors/app-error';
-import { ROLE_LABELS_FOR_PROMPTS } from './role-labels';
 
 /** Longer answers are not read at all. */
 export const WORKFLOW_PROPOSAL_TEXT_MAX_LENGTH = 200 * 1024;
@@ -51,9 +52,10 @@ export function interpretWorkflowProposal(input: {
     const parsed = proposedStepSchema.safeParse(rawStep);
     if (!parsed.success) throw invalidProposal(parsed.error);
     const step = { ...parsed.data, handoffDepartmentId: null };
-    if (isAgentRole(step.ownerRole) && !input.staffedRoles.has(step.ownerRole)) {
+    const isStaffed = [...input.staffedRoles].some((role) => isSameRole(role, step.ownerRole));
+    if (isAgentRole(step.ownerRole) && !isStaffed) {
       warnings.push(
-        `Chưa có agent vai ${ROLE_LABELS_FOR_PROMPTS[step.ownerRole]} đang bật trong phòng (bước "${step.name}").`,
+        `Chưa có agent vai ${describeRole(step.ownerRole)} đang bật trong phòng (bước "${step.name}").`,
       );
     }
     const fromStepIndex = step.fromStepIndex;
@@ -69,16 +71,7 @@ export function interpretWorkflowProposal(input: {
 }
 
 function readLastBlock(finalText: string): z.infer<typeof answerSchema> {
-  if (finalText.length > WORKFLOW_PROPOSAL_TEXT_MAX_LENGTH) throw invalidProposal();
-  const lastBlock = [...finalText.matchAll(WORKFLOW_BLOCK_PATTERN)].at(-1)?.[1];
-  if (lastBlock === undefined) throw invalidProposal();
-  let json: unknown;
-  try {
-    json = JSON.parse(lastBlock);
-  } catch (error) {
-    throw invalidProposal(error);
-  }
-  const parsed = answerSchema.safeParse(json);
+  const parsed = answerSchema.safeParse(readLastJsonBlock(finalText, WORKFLOW_BLOCK_PATTERN));
   if (!parsed.success) throw invalidProposal(parsed.error);
   return parsed.data;
 }
@@ -106,7 +99,7 @@ function dropDepartmentSteps(steps: readonly RawStep[], warnings: string[]): Raw
     });
 }
 
-function isAgentRole(owner: StepOwner): owner is AgentRole {
+function isAgentRole(owner: StepOwner): boolean {
   return owner !== 'user' && owner !== 'department';
 }
 
@@ -114,7 +107,19 @@ function describeRawName(name: unknown): string {
   return typeof name === 'string' ? name.trim().slice(0, WORKFLOW_STEP_NAME_MAX_LENGTH) : '';
 }
 
-function invalidProposal(cause?: unknown): EngineUnavailableError {
+/** The JSON inside the last block matching `blockPattern` of an agent's answer (untrusted text). */
+export function readLastJsonBlock(finalText: string, blockPattern: RegExp): unknown {
+  if (finalText.length > WORKFLOW_PROPOSAL_TEXT_MAX_LENGTH) throw invalidProposal();
+  const lastBlock = [...finalText.matchAll(blockPattern)].at(-1)?.[1];
+  if (lastBlock === undefined) throw invalidProposal();
+  try {
+    return JSON.parse(lastBlock);
+  } catch (error) {
+    throw invalidProposal(error);
+  }
+}
+
+export function invalidProposal(cause?: unknown): EngineUnavailableError {
   return new EngineUnavailableError('AI trả lời sai định dạng. Thử lại.', {
     code: 'AI_PROPOSAL_INVALID',
     cause,
