@@ -102,7 +102,7 @@ Ký hiệu cột GĐ: giai đoạn thực hiện trong `IMPLEMENTATION_PLAN.md`.
 | Form thêm thành viên | `POST /api/departments/:id/members` `{ name, role, provider, connectionId?, model?, reportsToPositionId }` | `AddDepartmentMemberUseCase` (tạo agent + ghế trong một transaction) · departments + agents | 1 |
 | Thêm / sửa / xoá phòng | `POST /api/departments` `{ name, color }`, `PATCH /api/departments/:id` `{ name?, color? }`, `DELETE /api/departments/:id` (chặn khi còn thành viên) | `CreateDepartmentUseCase`, `UpdateDepartmentUseCase`, `DeleteDepartmentUseCase` · departments | 1 |
 | Chi tiết agent: thông tin, cấp dưới | `GET /api/agents/:id` | `GetAgentDetailUseCase` · agents | 1 |
-| Chi tiết agent: sửa tên, vai trò | `PATCH /api/departments/:id/members/:positionId` `{ name?, role? }` | `UpdateDepartmentMemberUseCase` · departments | 1 |
+| Chi tiết agent: sửa tên, vai trò | `PATCH /api/departments/:id/members/:positionId` `{ name?, role? }` (vai trong `AGENT_ROLES`, gồm Automation, Marketing, Video Producer) | `UpdateDepartmentMemberUseCase` · departments | 1 |
 | Chi tiết agent: đổi cấp trên | `PUT /api/departments/:id/members/:positionId/reports-to` `{ reportsToPositionId }` | `ChangeReportingLineUseCase` (chặn vòng lặp) · departments | 1 |
 | Chi tiết agent: xoá khỏi phòng | `DELETE /api/departments/:id/members/:positionId` (chặn khi còn cấp dưới) | `RemoveDepartmentMemberUseCase` (xoá ghế + agent) · departments | 1 |
 | Chi tiết agent: đổi bộ não và quyền (provider, kết nối, model, quyền trong thư mục, mạng) | `PATCH /api/agents/:id/configuration` (phát `AgentConfigurationChanged`) | `ChangeAgentConfigurationUseCase` · agents | 2 |

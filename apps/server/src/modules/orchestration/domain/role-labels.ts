@@ -11,4 +11,7 @@ export const ROLE_LABELS_FOR_PROMPTS: Record<AgentRole, string> = {
   writer: 'Writer',
   analyst: 'Analyst',
   support: 'Support',
+  automation: 'Automation',
+  marketer: 'Marketing',
+  video_producer: 'Video Producer',
 };

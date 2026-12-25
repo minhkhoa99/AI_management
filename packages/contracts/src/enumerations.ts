@@ -24,6 +24,9 @@ export const AGENT_ROLES = [
   'writer',
   'analyst',
   'support',
+  'automation',
+  'marketer',
+  'video_producer',
 ] as const;
 export const agentRoleSchema = z.enum(AGENT_ROLES);
 export type AgentRole = z.infer<typeof agentRoleSchema>;

@@ -24,6 +24,9 @@ const WORK_TYPE_BY_ROLE: Record<AgentRole, WorkType> = {
   writer: 'docs',
   analyst: 'docs',
   support: 'support',
+  automation: 'support',
+  marketer: 'docs',
+  video_producer: 'design',
 };
 
 /** "Agent đang làm gì": one tile per agent with its task, step and latest action. */

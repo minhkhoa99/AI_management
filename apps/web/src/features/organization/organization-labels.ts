@@ -10,6 +10,9 @@ export const ROLE_LABELS: Record<AgentRole, string> = {
   writer: 'Writer',
   analyst: 'Analyst',
   support: 'Support',
+  automation: 'Automation',
+  marketer: 'Marketing',
+  video_producer: 'Video Producer',
 };
 
 export interface ProviderPresentation {
