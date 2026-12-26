@@ -1,5 +1,11 @@
-import { n8nConnectionSchema, n8nFlowListSchema } from '@aiteam/contracts';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  createdN8nFlowSchema,
+  n8nConnectionSchema,
+  n8nFlowListSchema,
+  n8nFlowProposalSchema,
+} from '@aiteam/contracts';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { APP_LOGGER, type AppLogger } from '../../shared/logging/app-logger';
 import { type FakeN8n, startFakeN8n } from '../../test-support/fake-n8n';
 import { ScriptedEngine } from '../../test-support/scripted-engine';
 import { startTestApplication, type TestApplication } from '../../test-support/test-application';
@@ -123,6 +129,117 @@ describe('n8n flows', () => {
       expect(checked).toMatchObject({ statusCode: 200, body: { ok: false } });
       expect(JSON.stringify(checked.body)).toContain('API key');
       expect((await app.callApi('GET', `${wrongKey}/flows`)).statusCode).toBe(400);
+    });
+  });
+
+  describe('AI drafts', () => {
+    const step = (name: string, type: string, typeVersion: number, parameters = {}) => ({
+      name,
+      type: `n8n-nodes-base.${type}`,
+      typeVersion,
+      parameters,
+    });
+    const draft = {
+      name: 'Tin mỗi sáng',
+      nodes: [
+        step('Giờ', 'scheduleTrigger', 1.2),
+        step('Gửi', 'telegram', 1.2, { chatId: 'ĐIỀN_CHAT_ID' }),
+      ],
+      links: [{ from: 'Giờ', output: 0, to: 'Gửi', input: 0 }],
+    };
+    const refusedDraft = {
+      ...draft,
+      nodes: [draft.nodes[0], step('Gửi', 'executeCommand', 1, { command: 'whoami' })],
+    };
+    const answer = (value: unknown) =>
+      Promise.resolve(`Đây:\n<aiteam-flow>${JSON.stringify(value)}</aiteam-flow>`);
+    const propose = (change = {}) =>
+      app.callApi('POST', `${connectionUrl}/flow-proposals`, {
+        goal: 'Việc bí mật mỗi sáng',
+        provider: 'claude_code',
+        ...change,
+      });
+    const errorCodeOf = (body: unknown) => (body as { error: { code: string } }).error.code;
+
+    it('drafts without touching n8n', async () => {
+      engine.respond = () => answer(draft);
+      const proposed = await propose();
+      expect(proposed.statusCode, JSON.stringify(proposed.body)).toBe(200);
+      expect(n8nFlowProposalSchema.parse(proposed.body)).toEqual({
+        draft,
+        nodesToReview: [],
+        credentialsNeeded: [{ nodeName: 'Gửi', label: 'Telegram' }],
+      });
+      expect(engine.requests).toHaveLength(1);
+      expect(engine.requests[0]).toMatchObject({
+        workspaceRoot: null,
+        permissions: { accessLevel: 'read_only', networkAccess: false },
+      });
+      expect(n8n.requests).toHaveLength(0);
+    });
+
+    it('changes a draft from feedback', async () => {
+      engine.respond = () => answer(draft);
+      await propose({ revision: { draft, feedback: 'Đổi sang 7 giờ' } });
+      expect(engine.requests[0]?.prompt).toContain('Đổi sang 7 giờ');
+      expect(engine.requests[0]?.prompt).toContain('Tin mỗi sáng');
+    });
+
+    it('asks once more when the draft cannot be used', async () => {
+      engine.respond = () => answer(engine.requests.length === 1 ? refusedDraft : draft);
+      expect((await propose()).statusCode).toBe(200);
+      expect(engine.requests).toHaveLength(2);
+      expect(engine.requests[1]?.prompt).toContain(
+        'Bước "Gửi" dùng loại không được phép: n8n-nodes-base.executeCommand.',
+      );
+    });
+
+    it('gives up after the second answer', async () => {
+      engine.respond = () =>
+        engine.requests.length === 1 ? Promise.resolve('?') : answer(refusedDraft);
+      const proposed = await propose();
+      expect(errorCodeOf(proposed.body)).toBe('AI_PROPOSAL_INVALID');
+      expect(JSON.stringify(proposed.body)).toContain('executeCommand');
+      expect(engine.requests).toHaveLength(2);
+    });
+
+    it('does not ask again when the engine fails', async () => {
+      engine.respond = () => Promise.reject(new Error('hỏng'));
+      expect((await propose()).statusCode).toBeGreaterThanOrEqual(400);
+      expect(engine.requests).toHaveLength(1);
+    });
+
+    it('never logs what the user wrote', async () => {
+      const logger = app.application.get<AppLogger>(APP_LOGGER);
+      const logged = vi.spyOn(logger, 'info');
+      engine.respond = () => answer(draft);
+      expect((await propose()).statusCode).toBe(200);
+      expect(logged).toHaveBeenCalled();
+      expect(JSON.stringify(logged.mock.calls)).not.toMatch(/bí mật|Tin mỗi sáng/);
+    });
+
+    it('creates the flow turned off', async () => {
+      const created = await app.callApi('POST', `${connectionUrl}/flows`, { draft });
+      expect(created.statusCode, JSON.stringify(created.body)).toBe(201);
+      expect(createdN8nFlowSchema.parse(created.body)).toEqual({
+        id: 'flow2',
+        editorUrl: `${n8n.baseUrl}/workflow/flow2`,
+      });
+      expect(n8n.requests.map(({ method, path }) => `${method} ${path}`)).toEqual([
+        `POST ${WORKFLOWS}`,
+      ]);
+      expect(n8n.requests[0]?.body).toMatchObject({
+        name: 'Tin mỗi sáng',
+        settings: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+      });
+      expect(JSON.stringify(n8n.requests[0]?.body)).not.toMatch(/"(credentials|active)"/);
+    });
+
+    it('checks the draft again before creating it', async () => {
+      const created = await app.callApi('POST', `${connectionUrl}/flows`, { draft: refusedDraft });
+      expect(created.statusCode).toBe(400);
+      expect(errorCodeOf(created.body)).toBe('N8N_DRAFT_INVALID');
+      expect(n8n.requests).toHaveLength(0);
     });
   });
 });

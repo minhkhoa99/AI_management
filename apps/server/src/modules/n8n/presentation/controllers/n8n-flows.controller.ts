@@ -1,18 +1,26 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
 import {
+  type CreatedN8nFlow,
+  type CreateN8nFlowRequest,
+  createN8nFlowRequestSchema,
   entityIdSchema,
   type N8nConnectionCheck,
   n8nFlowIdSchema,
   type N8nFlowList,
+  type N8nFlowProposal,
+  type ProposeN8nFlowRequest,
+  proposeN8nFlowRequestSchema,
   type ToggleN8nFlowRequest,
   toggleN8nFlowRequestSchema,
 } from '@aiteam/contracts';
 import { ZodRequestPipe } from '../../../../shared/validation/zod-request.pipe';
+import { CreateN8nFlowUseCase } from '../../application/use-cases/create-n8n-flow.use-case';
 import {
   CheckN8nConnectionUseCase,
   ListN8nFlowsUseCase,
   ToggleN8nFlowUseCase,
 } from '../../application/use-cases/n8n-flows.use-cases';
+import { ProposeN8nFlowUseCase } from '../../application/use-cases/propose-n8n-flow.use-case';
 
 const connectionIdPipe = new ZodRequestPipe(entityIdSchema, 'Mã kết nối');
 
@@ -23,6 +31,8 @@ export class N8nFlowsController {
     private readonly checkN8nConnectionUseCase: CheckN8nConnectionUseCase,
     private readonly listN8nFlowsUseCase: ListN8nFlowsUseCase,
     private readonly toggleN8nFlowUseCase: ToggleN8nFlowUseCase,
+    private readonly proposeN8nFlowUseCase: ProposeN8nFlowUseCase,
+    private readonly createN8nFlowUseCase: CreateN8nFlowUseCase,
   ) {}
 
   @Post('checks')
@@ -38,6 +48,23 @@ export class N8nFlowsController {
     @Param('connectionId', connectionIdPipe) connectionId: string,
   ): Promise<N8nFlowList> {
     return this.listN8nFlowsUseCase.listN8nFlows(connectionId);
+  }
+
+  @Post('flow-proposals')
+  @HttpCode(200)
+  proposeN8nFlow(
+    @Param('connectionId', connectionIdPipe) connectionId: string,
+    @Body(new ZodRequestPipe(proposeN8nFlowRequestSchema)) request: ProposeN8nFlowRequest,
+  ): Promise<N8nFlowProposal> {
+    return this.proposeN8nFlowUseCase.proposeN8nFlow(connectionId, request);
+  }
+
+  @Post('flows')
+  createN8nFlow(
+    @Param('connectionId', connectionIdPipe) connectionId: string,
+    @Body(new ZodRequestPipe(createN8nFlowRequestSchema)) request: CreateN8nFlowRequest,
+  ): Promise<CreatedN8nFlow> {
+    return this.createN8nFlowUseCase.createN8nFlow(connectionId, request.draft);
   }
 
   @Patch('flows/:flowId/active')

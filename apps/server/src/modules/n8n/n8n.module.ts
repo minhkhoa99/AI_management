@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ProvidersModule } from '../providers/providers.module';
 import { N8N_GATEWAY } from './application/ports/n8n-gateway.port';
+import { CreateN8nFlowUseCase } from './application/use-cases/create-n8n-flow.use-case';
 import {
   CreateN8nConnectionUseCase,
   DeleteN8nConnectionUseCase,
@@ -12,6 +13,7 @@ import {
   ListN8nFlowsUseCase,
   ToggleN8nFlowUseCase,
 } from './application/use-cases/n8n-flows.use-cases';
+import { ProposeN8nFlowUseCase } from './application/use-cases/propose-n8n-flow.use-case';
 import { N8N_CONNECTION_REPOSITORY } from './domain/repositories/n8n-connection.repository';
 import { HttpN8nGateway } from './infrastructure/adapters/http-n8n.gateway';
 import { SqliteN8nConnectionRepository } from './infrastructure/persistence/sqlite-n8n-connection.repository';
@@ -32,6 +34,8 @@ import { N8nFlowsController } from './presentation/controllers/n8n-flows.control
     CheckN8nConnectionUseCase,
     ListN8nFlowsUseCase,
     ToggleN8nFlowUseCase,
+    ProposeN8nFlowUseCase,
+    CreateN8nFlowUseCase,
   ],
 })
 export class N8nModule {}
