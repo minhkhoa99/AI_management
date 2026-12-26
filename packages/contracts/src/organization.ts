@@ -183,7 +183,8 @@ export const memberDraftSchema = z
   .strict();
 export type MemberDraft = z.infer<typeof memberDraftSchema>;
 
-const memberEngineShape = addDepartmentMemberRequestSchema.pick({
+/** The engine that answers a one-time question to AI. */
+export const memberEngineShape = addDepartmentMemberRequestSchema.pick({
   provider: true,
   connectionId: true,
   model: true,

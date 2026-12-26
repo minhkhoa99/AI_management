@@ -7,6 +7,8 @@ export interface AppErrorParams {
   cause?: unknown;
   /** Extra, safe-to-expose context (e.g. validation issues). Never put secrets here. */
   details?: unknown;
+  /** The message quotes content that must stay out of the log: only the code is logged. */
+  hasPrivateMessage?: boolean;
 }
 
 /**
@@ -17,6 +19,7 @@ export class AppError extends Error {
   readonly code: string;
   readonly retryable: boolean;
   readonly details: unknown;
+  readonly hasPrivateMessage: boolean;
 
   constructor(params: AppErrorParams) {
     super(params.message, params.cause === undefined ? undefined : { cause: params.cause });
@@ -24,6 +27,7 @@ export class AppError extends Error {
     this.code = params.code;
     this.retryable = params.retryable;
     this.details = params.details;
+    this.hasPrivateMessage = params.hasPrivateMessage ?? false;
   }
 }
 
@@ -31,6 +35,7 @@ interface SpecificErrorOptions {
   code?: string;
   cause?: unknown;
   details?: unknown;
+  hasPrivateMessage?: boolean;
 }
 
 function buildErrorParams(
@@ -45,6 +50,7 @@ function buildErrorParams(
     retryable,
     cause: options.cause,
     details: options.details,
+    hasPrivateMessage: options.hasPrivateMessage,
   };
 }
 

@@ -229,6 +229,20 @@ Thiết kế: `docs/superpowers/specs/2026-12-24-automation-design.md`.
   vào bundle, chỉ agent chạy nó trong worktree; server không chạy. Không thêm thư viện cho việc này.
 - Giữ `--disable-gpu`: có GPU thì mỗi lần chụp mất 1 giây ở Chrome/Edge headless.
 
+## Luồng n8n (module n8n)
+
+Thiết kế: `docs/superpowers/specs/2026-12-26-n8n-flows-design.md` (đợt 1: kết nối, danh sách, bật/tắt, AI gợi ý).
+
+- aiteam chỉ gọi ra REST API của n8n (máy này hoặc cloud); lưu URL và API key đã mã hoá, API chỉ trả 4 ký tự
+  cuối, đổi máy chủ phải nhập lại key. Mọi lần gọi: từ chối redirect, 15 giây, tối đa 5 MB.
+- URL trên máy dùng `localhost`, từ chối `127.0.0.1`/`[::1]`: cookie không phân biệt cổng nên n8n ở đó sẽ nhận
+  cookie phiên. Key n8n sai không bao giờ trả 401 cho trình duyệt (401 = hết phiên aiteam).
+- AI chỉ viết bản nháp bằng các node trong `domain/n8n-node-catalog.ts`; bản nháp được kiểm lại khi tạo. Luồng tạo
+  ra luôn tắt, chỉ người dùng bật. Không tự gửi lại lệnh tạo (`N8N_CREATE_UNCERTAIN`).
+- Log chỉ có id, trạng thái, mã lỗi. Thông báo lỗi có trích nội dung luồng thì đặt `hasPrivateMessage`.
+- Sửa danh mục node hoặc nâng n8n: `N8N_URL=… N8N_API_KEY=… node scripts/record-n8n-api.mjs [--check-catalog]`
+  với một n8n tạm (script tạo rồi xoá luồng thử).
+
 ## Lệnh
 
 ```

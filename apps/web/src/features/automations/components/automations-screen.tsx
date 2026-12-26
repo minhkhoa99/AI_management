@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import type { Schedule } from '@aiteam/contracts';
@@ -14,6 +15,11 @@ import { DeliveryActionsTab } from './delivery-actions-tab';
 import { ScheduleCard } from './schedule-card';
 import { ScheduleFormPanel } from './schedule-form-panel';
 
+/** Loaded when opened: most visits only look at the schedules. */
+const N8nFlowsTab = dynamic(() =>
+  import('../../n8n/components/n8n-flows-tab').then((tabModule) => tabModule.N8nFlowsTab),
+);
+
 const PLUS_ICON = 'M12 5v14M5 12h14';
 
 /** /automations : schedules that create tasks by themselves, with their latest runs. */
@@ -22,7 +28,7 @@ export function AutomationsScreen() {
   const schedules = useApiQuery('schedules', loadSchedules);
   const actions = useApiQuery('delivery-actions', loadDeliveryActions);
   const openedTaskId = useSearchParams().get('task');
-  const [tab, setTab] = useState<'schedules' | 'actions'>('schedules');
+  const [tab, setTab] = useState<'schedules' | 'actions' | 'n8n'>('schedules');
   /** undefined: form closed; null: new schedule. */
   const [editedSchedule, setEditedSchedule] = useState<Schedule | null | undefined>(undefined);
   useEventStream('/api/stream/workspace', (updates) => {
@@ -67,8 +73,25 @@ export function AutomationsScreen() {
       >
         Hành động gửi
       </button>
+      <button
+        type="button"
+        className={controlStyles.pillButton}
+        aria-pressed={tab === 'n8n'}
+        onClick={() => setTab('n8n')}
+      >
+        Luồng n8n
+      </button>
     </div>
   );
+
+  if (tab === 'n8n') {
+    return (
+      <div className={styles.screen}>
+        {tabs}
+        <N8nFlowsTab />
+      </div>
+    );
+  }
 
   if (tab === 'actions') {
     return (

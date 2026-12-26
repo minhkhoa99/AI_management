@@ -25,6 +25,8 @@ const RUNTIME_GLOBALS = Object.fromEntries(
     'console',
     'performance',
     'URL',
+    'AbortSignal',
+    'Buffer',
     'fetch',
     'setTimeout',
     'clearTimeout',

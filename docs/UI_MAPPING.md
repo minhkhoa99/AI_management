@@ -169,6 +169,11 @@ Quy tắc domain cần test: không tạo vòng lặp báo cáo; một ghế ch�
 | "Đã gửi rồi", "Gửi lại" | `POST /api/deliveries/:id/resolution` | `ResolveDeliveryUseCase` · automation | sau 5 |
 | "Chạy ngay" | `POST /api/schedules/:id/runs` (409 khi lần trước chưa xong) | `RunScheduleNowUseCase` · automation | sau 5 |
 | "Xem agent" | điều hướng `/monitor?agent=…&task=…` | — | sau 5 |
+| Tab Luồng n8n: danh sách luồng, lần chạy gần nhất | `GET /api/n8n/connections/:id/flows` | `ListN8nFlowsUseCase` · n8n | n8n 1 |
+| Bật/tắt luồng (lỗi thì hiện lý do của n8n) | `PATCH /api/n8n/connections/:id/flows/:flowId/active` | `ToggleN8nFlowUseCase` · n8n | n8n 1 |
+| "AI gợi ý luồng", "Sửa bản nháp" | `POST /api/n8n/connections/:id/flow-proposals` (chỉ bản nháp) | `ProposeN8nFlowUseCase` · n8n | n8n 1 |
+| "Tạo trên n8n" (luồng tạo ra luôn tắt) | `POST /api/n8n/connections/:id/flows` | `CreateN8nFlowUseCase` · n8n | n8n 1 |
+| "Tự tạo trong n8n", "Mở n8n" | mở tab mới tới n8n | — | n8n 1 |
 
 ### 4.6 Theo dõi trực tiếp `/monitor?dept=&agent=&tab=`
 
@@ -214,6 +219,8 @@ Loại việc của agent (code, giao diện, tài liệu, kiểm thử…) khô
 | Kiểm tra kết nối | `POST /api/provider-connections/:id/checks` | `CheckProviderConnectionUseCase` · providers | 2 |
 | Xoá (chặn khi còn agent dùng) | `DELETE /api/provider-connections/:id` | `DeleteProviderConnectionUseCase` · providers | 2 |
 | Khung "Cách nền tảng gọi API" | dựng ở client từ dữ liệu form | — | 2 |
+| Kết nối n8n: danh sách, thêm, sửa, xoá | `GET`/`POST /api/n8n/connections`, `PUT`/`DELETE /api/n8n/connections/:id` (key luôn che) | `manage-n8n-connection.use-cases.ts` · n8n | n8n 1 |
+| Kiểm tra kết nối n8n | `POST /api/n8n/connections/:id/checks` | `CheckN8nConnectionUseCase` · n8n | n8n 1 |
 | Thư mục cho phép, số agent chạy song song | `GET/PATCH /api/settings` | `UpdateWorkspaceSettingsUseCase` · orchestration | 3 |
 
 ## 5. Luồng SSE
