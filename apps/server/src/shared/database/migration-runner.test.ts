@@ -171,6 +171,7 @@ describe('migration 001 initial schema', () => {
         'knowledge_lessons',
         'line_comments',
         'local_engine_settings',
+        'n8n_connections',
         'positions',
         'provider_connections',
         'schedule_runs',
