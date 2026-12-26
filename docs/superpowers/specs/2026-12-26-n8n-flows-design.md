@@ -54,7 +54,10 @@ Cách nối cho D: n8n gọi vào aiteam thì cloud không tới được `127.0
   nếu node đó ghi ra.
 - POST tới địa chỉ đó thì luồng chạy tiếp, bước sau đọc được `$json.body`. Thiếu chữ ký: 401. Lần chạy đã
   xong: 409.
-- Chưa thử: n8n cloud, luồng có nhiều bước chờ, vòng lặp. Đợt 2 phải thử hai mục sau trước khi code.
+- Nhiều bước chờ, vòng lặp: mỗi lần chạy chỉ có một node Wait hoạt động; nhánh song song thứ hai đợi nhánh đầu
+  xong. Mọi node Wait và mọi vòng lặp của một lần chạy dùng chung một địa chỉ tiếp tục.
+- Claude Code 2.1.358 với `--tools ""`: `tools: []`, AI không đọc được file.
+- Chưa thử: n8n cloud.
 
 ## 4. Kết nối n8n
 
