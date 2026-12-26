@@ -196,7 +196,8 @@ Phân loại email               [Tắt]   Cho phép giao việc [Không]
   thúc) và providers (engine, kho khoá). Orchestration không biết n8n.
 - Cổng `N8nGateway` (application) với một hiện thực HTTP; domain không biết định dạng của n8n ngoài phần dịch ở
   adapter.
-- Migration `021`: `n8n_connections`, `n8n_steps`, `n8n_flow_permissions`, `n8n_step_requests`. Giá trị liệt kê
+- Migration chia theo đợt: `021` chỉ có `n8n_connections`; `n8n_steps`, `n8n_flow_permissions`,
+  `n8n_step_requests` thêm bằng migration mới của đợt 2. Giá trị liệt kê
   khai ở `packages/contracts`.
 - Không thêm dependency. Web tải các tab mới theo yêu cầu để giữ ngân sách bundle.
 - Log chỉ có id, trạng thái, mã lỗi.
