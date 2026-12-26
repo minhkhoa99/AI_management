@@ -38,7 +38,7 @@ const FAILURE_ACTION_EXPLANATIONS: Record<StepFailureAction, string> = {
   stop: 'dừng task, báo thất bại.',
 };
 
-const AITEAM_TAG_PATTERN = /<\/?aiteam-[a-z-]*>/gi;
+const AITEAM_TAG_PATTERN = /<[\s/]*aiteam-[^<>]*>/gi;
 
 /**
  * The prompt asking an agent to draft a department workflow from a goal, or to optimize an

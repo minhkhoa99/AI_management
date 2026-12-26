@@ -67,6 +67,19 @@ describe('Claude Code invocation', () => {
     );
   });
 
+  it('gives a session without tools none at all, and no project instructions', () => {
+    const { args, stdinText } = buildClaudeInvocation(
+      request({ accessLevel: 'edit_workspace', networkAccess: true }, null, { withoutTools: true }),
+      'CLAUDE.md của thư mục cha',
+    );
+
+    expect(valuesAfter(args, '--tools')).toEqual(['']);
+    expect(args).not.toContain('--allowedTools');
+    expect(args).not.toContain('--disallowedTools');
+    expect(valuesAfter(args, '--permission-mode')).toEqual(['default']);
+    expect(stdinText).toBe('làm việc');
+  });
+
   it('loads no settings file, so hooks or apiKeyHelper written into the worktree never run', () => {
     const { args } = buildClaudeInvocation(request({ accessLevel: 'edit_workspace' }));
 

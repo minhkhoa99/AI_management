@@ -105,6 +105,7 @@ export function buildClaudeInvocation(
   request: AgentSessionRequest,
   projectInstructions: string | null = null,
 ): CliInvocation {
+  const withoutTools = request.withoutTools === true;
   const args = [
     '-p',
     '--output-format',
@@ -116,7 +117,9 @@ export function buildClaudeInvocation(
     FLAG_SETTINGS,
     '--strict-mcp-config',
     '--permission-mode',
-    request.permissions.accessLevel === 'edit_workspace' ? 'acceptEdits' : 'default',
+    !withoutTools && request.permissions.accessLevel === 'edit_workspace'
+      ? 'acceptEdits'
+      : 'default',
   ];
   if (request.model !== null) {
     args.push('--model', request.model);
@@ -124,26 +127,30 @@ export function buildClaudeInvocation(
   if (request.resumeSessionRef !== null) {
     args.push('--resume', assertEngineSessionRef(request.resumeSessionRef));
   }
-  // In print mode nothing can be approved interactively: an agent allowed to edit the workspace
-  // may also run commands there (tests, builds); dangerous and network commands stay denied.
-  const allowedTools = [
-    ...(request.permissions.accessLevel === 'edit_workspace' ? WORKSPACE_COMMAND_TOOLS : []),
-    ...(request.permissions.networkAccess ? NETWORK_TOOLS : []),
-  ];
-  if (allowedTools.length > 0) {
-    args.push('--allowedTools', ...allowedTools);
-  }
-  const disallowedTools = listDisallowedClaudeTools(request.permissions);
-  if (disallowedTools.length > 0) {
-    // An empty list would leave a bare flag, which the CLI rejects.
-    args.push('--disallowedTools', ...disallowedTools);
-  }
+  args.push(...(withoutTools ? ['--tools', ''] : listToolArguments(request.permissions)));
   return {
     executable: resolveCliExecutable('claude'),
     args,
     workingDirectory: request.workingDirectory,
-    stdinText: prependProjectInstructions(request.prompt, projectInstructions),
+    stdinText: withoutTools
+      ? request.prompt
+      : prependProjectInstructions(request.prompt, projectInstructions),
   };
+}
+
+function listToolArguments(permissions: SessionPermissions): string[] {
+  // In print mode nothing can be approved interactively: an agent allowed to edit the workspace
+  // may also run commands there (tests, builds); dangerous and network commands stay denied.
+  const allowedTools = [
+    ...(permissions.accessLevel === 'edit_workspace' ? WORKSPACE_COMMAND_TOOLS : []),
+    ...(permissions.networkAccess ? NETWORK_TOOLS : []),
+  ];
+  const disallowedTools = listDisallowedClaudeTools(permissions);
+  // An empty list would leave a bare flag, which the CLI rejects.
+  return [
+    ...(allowedTools.length > 0 ? ['--allowedTools', ...allowedTools] : []),
+    ...(disallowedTools.length > 0 ? ['--disallowedTools', ...disallowedTools] : []),
+  ];
 }
 
 export function listDisallowedClaudeTools(permissions: SessionPermissions): string[] {
