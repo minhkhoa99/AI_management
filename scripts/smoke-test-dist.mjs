@@ -5,7 +5,7 @@
 // Unit tests run TypeScript sources through SWC; this proves the esbuild bundle itself works
 // (decorator metadata, lazy requires, static files).
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -73,10 +73,16 @@ try {
     authorisedResponse.status === 200 && Array.isArray(await authorisedResponse.json()),
     'GET /api/departments with session cookie returns the department list',
   );
+  // Compared with the source files: a migration left out of the bundle must fail here.
+  const migrationVersions = readdirSync(
+    new URL('../apps/server/src/shared/database/migrations/', import.meta.url),
+  )
+    .filter((fileName) => /^\d{3}/.test(fileName) && !fileName.endsWith('.test.ts'))
+    .map((fileName) => Number(fileName.slice(0, 3)))
+    .sort((left, right) => left - right);
   assertSmokeExpectation(
-    runningServer.appliedMigrationVersions.join(',') ===
-      '1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20',
-    'migrations 001-020 applied on a fresh database',
+    runningServer.appliedMigrationVersions.join(',') === migrationVersions.join(','),
+    `all ${migrationVersions.length} migrations applied on a fresh database`,
   );
 } finally {
   await runningServer.stopServer();
