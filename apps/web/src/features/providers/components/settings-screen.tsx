@@ -5,6 +5,7 @@ import type { ProviderConnection } from '@aiteam/contracts';
 import { useApiQuery } from '../../../shared/api/use-api-query';
 import { controlStyles, StatusNotice } from '../../../shared/ui/controls';
 import { StrokeIcon } from '../../../shared/ui/stroke-icon';
+import { N8nConnectionsSection } from '../../n8n/components/n8n-connections-section';
 import { WorkspaceSettingsSection } from '../../tasks/components/workspace-settings-section';
 import { loadLocalEngines, loadProviderConnections } from '../providers-api';
 import { ConnectionCard } from './connection-card';
@@ -30,7 +31,7 @@ aimanagement doctor`;
 type ConnectionPanel =
   { mode: 'closed' } | { mode: 'create' } | { mode: 'edit'; connection: ProviderConnection };
 
-/** /settings: local engines, working folders and parallel agents, Custom API connections. */
+/** /settings: local engines, working folders and parallel agents, Custom API and n8n connections. */
 export function SettingsScreen() {
   const engines = useApiQuery('local-engines', loadLocalEngines);
   const connections = useApiQuery('provider-connections', loadProviderConnections);
@@ -134,6 +135,8 @@ export function SettingsScreen() {
           </div>
         )}
       </section>
+
+      <N8nConnectionsSection sectionClassName={styles.sectionCard ?? ''} />
     </div>
   );
 }

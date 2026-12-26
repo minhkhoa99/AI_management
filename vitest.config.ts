@@ -33,6 +33,7 @@ export default defineConfig({
     environment: 'node',
     include: [
       'apps/server/src/**/*.test.ts',
+      'apps/web/src/**/*.test.ts',
       'packages/*/src/**/*.test.ts',
       'bin/**/*.test.mjs',
       'scripts/**/*.test.mjs',
