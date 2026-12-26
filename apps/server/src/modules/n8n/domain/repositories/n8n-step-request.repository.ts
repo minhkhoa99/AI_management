@@ -16,6 +16,12 @@ export interface N8nStepRequestRepository {
   countStartedSince(stepId: string, since: string): number;
   /** The step changed: what waited for a limit or an engine may start now. */
   clearWaits(stepId: string): void;
+  /** Outcomes to send now, oldest first. */
+  listReturning(now: string): N8nStepRequest[];
+  /** Newest first. */
+  listRequestsOfFlow(connectionId: string, flowId: string, limit: number): N8nStepRequest[];
+  /** Oldest first. */
+  listRequestsWaitingApproval(): N8nStepRequest[];
   /** Work an AI had not finished when the app stopped goes back in line. */
   requeueInterruptedAnswers(): void;
 }

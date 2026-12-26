@@ -71,6 +71,9 @@ export class SqliteN8nStepRequestRepository implements N8nStepRequestRepository 
   private readonly countStartedStatement: StatementSync;
   private readonly clearWaitsStatement: StatementSync;
   private readonly requeueAnswersStatement: StatementSync;
+  private readonly returningStatement: StatementSync;
+  private readonly ofFlowStatement: StatementSync;
+  private readonly waitingApprovalStatement: StatementSync;
 
   constructor(@Inject(SQLITE_DATABASE) database: DatabaseSync) {
     const placeholders = [...RECEIVED_COLUMNS, ...PROGRESS_COLUMNS].map(() => '?').join(', ');
@@ -105,6 +108,17 @@ export class SqliteN8nStepRequestRepository implements N8nStepRequestRepository 
     this.requeueAnswersStatement = database.prepare(
       `UPDATE n8n_step_requests SET status = 'received' WHERE status = 'working'
          AND step_id IN (SELECT id FROM n8n_steps WHERE json_extract(runner_json, '$.kind') = 'answer')`,
+    );
+    this.returningStatement = database.prepare(
+      `SELECT ${COLUMNS} FROM n8n_step_requests
+       WHERE status = 'returning' AND (run_after IS NULL OR run_after <= ?) ORDER BY rowid`,
+    );
+    this.ofFlowStatement = database.prepare(
+      `SELECT ${COLUMNS} FROM n8n_step_requests
+       WHERE connection_id = ? AND flow_id = ? ORDER BY rowid DESC LIMIT ?`,
+    );
+    this.waitingApprovalStatement = database.prepare(
+      `SELECT ${COLUMNS} FROM n8n_step_requests WHERE status = 'waiting_approval' ORDER BY rowid`,
     );
   }
 
@@ -158,6 +172,18 @@ export class SqliteN8nStepRequestRepository implements N8nStepRequestRepository 
     this.clearWaitsStatement.run(stepId);
   }
 
+  listReturning(now: string): N8nStepRequest[] {
+    return this.returningStatement.all(now).map(restoreRow);
+  }
+
+  listRequestsOfFlow(connectionId: string, flowId: string, limit: number): N8nStepRequest[] {
+    return this.ofFlowStatement.all(connectionId, flowId, limit).map(restoreRow);
+  }
+
+  listRequestsWaitingApproval(): N8nStepRequest[] {
+    return this.waitingApprovalStatement.all().map(restoreRow);
+  }
+
   requeueInterruptedAnswers(): void {
     this.requeueAnswersStatement.run();
   }
@@ -179,7 +205,10 @@ function describeProgress(state: N8nStepRequestState): Array<string | number | n
 }
 
 function restoreRequest(found: unknown): N8nStepRequest | undefined {
-  if (found === undefined) return undefined;
+  return found === undefined ? undefined : restoreRow(found);
+}
+
+function restoreRow(found: unknown): N8nStepRequest {
   const row = found as N8nStepRequestRow;
   return N8nStepRequest.restore({
     id: row.id,

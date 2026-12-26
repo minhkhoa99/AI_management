@@ -41,4 +41,6 @@ export interface N8nGateway {
   listWaitingRuns(credentials: N8nCredentials, flowId: string): Promise<StoppedRun[]>;
   /** null: the run is gone or no longer waits. */
   readWaitingRun(credentials: N8nCredentials, runId: string): Promise<WaitingRun | null>;
+  /** The address is a secret and needs no API key. `unclear`: only reading the run again tells. */
+  resumeRun(resumeUrl: string, body: unknown): Promise<'accepted' | 'unclear'>;
 }

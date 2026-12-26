@@ -4,6 +4,7 @@ import {
   type N8nStepResult,
   type TaskReviewPolicy,
 } from '@aiteam/contracts';
+import { ConflictError } from '../../../../shared/errors/app-error';
 import type { Handover, WaitingRun } from '../handover';
 
 /** The exact body n8n gets. */
@@ -141,7 +142,62 @@ export class N8nStepRequest {
     };
   }
 
+  approve(): void {
+    if (this.state.status !== 'waiting_approval') throw alreadyDecided();
+    this.state = { ...this.state, status: 'returning' };
+  }
+
+  /** The last answer stays, so the AI can improve it. */
+  sendBack(feedback: string): void {
+    if (this.state.status !== 'waiting_approval') throw alreadyDecided();
+    this.state = { ...this.state, status: 'received', feedback, attempts: 0 };
+  }
+
+  /** The flow goes on without a result; one n8n does not take is forgotten. */
+  skip(note: string): void {
+    if (this.state.status === 'returning') {
+      this.abandon('Bạn đã bỏ việc này khi chưa gửi được kết quả về n8n.');
+      return;
+    }
+    if (this.state.status !== 'waiting_approval' && this.state.status !== 'received') {
+      throw alreadyDecided();
+    }
+    this.refuse('REJECTED', note === '' ? 'Người dùng bỏ bước này.' : note);
+  }
+
+  markSent(now: Date): void {
+    this.state = { ...this.state, sentAt: now.toISOString() };
+  }
+
+  /** Nobody knows whether it arrived: looked at again after `until`. */
+  retryReturn(until: Date, problem: string): void {
+    this.state = { ...this.state, runAfter: until.toISOString(), problem };
+  }
+
+  markReturned(): void {
+    this.state = { ...this.state, status: 'returned', problem: null, runAfter: null };
+  }
+
+  /** Not waiting any more: n8n has the result when it was sent, else nobody wants it. */
+  settleGoneRun(): void {
+    if (this.state.sentAt === null) {
+      this.abandon('Lần chạy trên n8n không còn chờ bước này (đã dừng hoặc đã chạy tiếp).');
+    } else {
+      this.markReturned();
+    }
+  }
+
+  private abandon(problem: string): void {
+    this.state = { ...this.state, status: 'abandoned', problem, runAfter: null };
+  }
+
   toState(): N8nStepRequestState {
     return { ...this.state };
   }
+}
+
+function alreadyDecided(): ConflictError {
+  return new ConflictError('Việc này đã được quyết định hoặc đang làm. Tải lại danh sách.', {
+    code: 'N8N_REQUEST_DECIDED',
+  });
 }

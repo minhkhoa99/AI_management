@@ -217,6 +217,23 @@ export class HttpN8nGateway implements N8nGateway {
       items: items.map(({ json }) => json),
     };
   }
+
+  async resumeRun(resumeUrl: string, body: unknown): Promise<'accepted' | 'unclear'> {
+    try {
+      const response = await fetch(resumeUrl, {
+        method: 'POST',
+        redirect: 'manual',
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      await response.body?.cancel();
+      return response.ok ? 'accepted' : 'unclear';
+    } catch {
+      // The error may quote the address, and whether it arrived is unknown either way.
+      return 'unclear';
+    }
+  }
 }
 
 interface N8nAnswer {

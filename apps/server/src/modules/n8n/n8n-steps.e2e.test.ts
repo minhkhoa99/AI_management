@@ -1,15 +1,13 @@
 /* eslint-disable id-denylist -- `data` is a field name flows on n8n read */
-import { n8nConnectionSchema, n8nStepListSchema, n8nStepSchema } from '@aiteam/contracts';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type FakeN8n, startFakeN8n } from '../../test-support/fake-n8n';
-import { ScriptedEngine, waitFor } from '../../test-support/scripted-engine';
+import { n8nStepListSchema, n8nStepSchema } from '@aiteam/contracts';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { N8nHarness } from '../../test-support/n8n-harness';
+import { type ScriptedEngine, waitFor } from '../../test-support/scripted-engine';
 import {
   DEFAULT_FAKE_LOCAL_ENGINES,
-  startTestApplication,
   type TestApplication,
 } from '../../test-support/test-application';
 import { AnswerStepRequestsUseCase } from './application/use-cases/answer-step-requests.use-case';
-import { ReceiveHandoversUseCase } from './application/use-cases/receive-handovers.use-case';
 
 const JSON_RESULT = {
   kind: 'json',
@@ -17,39 +15,17 @@ const JSON_RESULT = {
 };
 
 describe('steps answered by AI alone', { timeout: 60_000 }, () => {
+  let harness: N8nHarness;
   let app: TestApplication;
   let engine: ScriptedEngine;
-  let n8n: FakeN8n;
-  let connectionId: string;
   let usedPercent: number;
   let resetsAt: string;
 
-  const stepBody = (changes: object = {}) => ({
-    name: 'Phân loại',
-    instructions: 'Phân loại email.',
-    result: { kind: 'text' },
-    reviewPolicy: 'final_review',
-    runner: { kind: 'answer', provider: 'claude_code', model: 'haiku' },
-    ...changes,
-  });
-  const createStep = async (changes: object = {}) => {
-    const saved = await app.callApi('POST', '/api/n8n/steps', stepBody(changes));
-    expect(saved.statusCode, JSON.stringify(saved.body)).toBe(201);
-    return n8nStepSchema.parse(saved.body);
-  };
-  let nextRun = 0;
-  const handOver = (stepId: string, input: unknown = 'Email') => {
-    const runId = `r${(nextRun += 1)}`;
-    n8n.startRun(runId, 'flow', [{ items: [n8n.handOver(runId, stepId, input)] }]);
-    // aiteam asks n8n every 10 seconds.
-    passTime(10);
-    return runId;
-  };
-  /** What the scheduler does every second, without waiting for it. */
-  const workOnce = () => {
-    void app.application.get(ReceiveHandoversUseCase).receiveHandovers();
-    app.application.get(AnswerStepRequestsUseCase).startAnswering();
-  };
+  const stepBody = (changes: object = {}) => harness.stepBody(changes);
+  const createStep = (changes: object = {}) => harness.createStep(changes);
+  const handOver = (stepId: string, input: unknown = 'Email') => harness.handOver(stepId, input);
+  const workOnce = () => harness.workOnce();
+  const passTime = (seconds: number) => harness.passTime(seconds);
   const readRequest = (runId: string) => {
     workOnce();
     return app.database
@@ -72,19 +48,12 @@ describe('steps answered by AI alone', { timeout: 60_000 }, () => {
       (request) => request !== undefined && statuses.includes(request.status),
       `${runId} to be ${statuses.join('/')}`,
     );
-  const passTime = (seconds: number) => vi.setSystemTime(Date.now() + seconds * 1000);
 
   beforeEach(async () => {
-    // Noon: passing a few minutes never changes the day.
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 26, 12) });
-    n8n = await startFakeN8n();
-    engine = new ScriptedEngine();
-    engine.respond = () => Promise.resolve('Hỏi giá');
     usedPercent = 10;
     resetsAt = '';
-    app = await startTestApplication(':memory:', {
-      agentEngineOverride: engine,
-      localEngineAdaptersOverride: {
+    harness = await N8nHarness.start({
+      localEngines: {
         ...DEFAULT_FAKE_LOCAL_ENGINES,
         quotaReaders: [
           {
@@ -107,21 +76,11 @@ describe('steps answered by AI alone', { timeout: 60_000 }, () => {
         ],
       },
     });
-    const saved = await app.callApi('POST', '/api/n8n/connections', {
-      name: 'n8n',
-      baseUrl: n8n.baseUrl,
-      apiKey: n8n.apiKey,
-    });
-    connectionId = n8nConnectionSchema.parse(saved.body).id;
-    app.database
-      .prepare("INSERT INTO n8n_flow_permissions (connection_id, flow_id) VALUES (?, 'flow')")
-      .run(connectionId);
+    ({ app, engine } = harness);
   });
 
   afterEach(async () => {
-    vi.useRealTimers();
-    await app.closeApplication();
-    await n8n.close();
+    await harness.close();
   });
 
   describe('configuration', () => {

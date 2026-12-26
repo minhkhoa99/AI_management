@@ -21,6 +21,11 @@ import {
   ListN8nStepsUseCase,
   SaveN8nStepUseCase,
 } from './application/use-cases/manage-n8n-step.use-cases';
+import { ReturnStepResultsUseCase } from './application/use-cases/return-step-results.use-case';
+import {
+  DecideStepRequestUseCase,
+  ListStepRequestsUseCase,
+} from './application/use-cases/step-requests.use-cases';
 import { StepRequestQueue } from './application/use-cases/step-request-queue';
 import { ReceiveHandoversUseCase } from './application/use-cases/receive-handovers.use-case';
 import { N8N_CONNECTION_REPOSITORY } from './domain/repositories/n8n-connection.repository';
@@ -33,12 +38,18 @@ import { SqliteN8nStepRepository } from './infrastructure/persistence/sqlite-n8n
 import { SqliteN8nStepRequestRepository } from './infrastructure/persistence/sqlite-n8n-step-request.repository';
 import { N8nConnectionsController } from './presentation/controllers/n8n-connections.controller';
 import { N8nFlowsController } from './presentation/controllers/n8n-flows.controller';
+import { N8nStepRequestsController } from './presentation/controllers/n8n-step-requests.controller';
 import { N8nStepsController } from './presentation/controllers/n8n-steps.controller';
 
 /** The user's n8n servers: their flows, and flows drafted by AI. aiteam only calls out to them. */
 @Module({
   imports: [OrchestrationModule, ProvidersModule],
-  controllers: [N8nConnectionsController, N8nFlowsController, N8nStepsController],
+  controllers: [
+    N8nConnectionsController,
+    N8nFlowsController,
+    N8nStepsController,
+    N8nStepRequestsController,
+  ],
   providers: [
     { provide: N8N_CONNECTION_REPOSITORY, useClass: SqliteN8nConnectionRepository },
     { provide: N8N_STEP_REPOSITORY, useClass: SqliteN8nStepRepository },
@@ -59,6 +70,9 @@ import { N8nStepsController } from './presentation/controllers/n8n-steps.control
     DeleteN8nStepUseCase,
     StepRequestQueue,
     AnswerStepRequestsUseCase,
+    ReturnStepResultsUseCase,
+    ListStepRequestsUseCase,
+    DecideStepRequestUseCase,
     N8nHandoversTrigger,
   ],
 })
