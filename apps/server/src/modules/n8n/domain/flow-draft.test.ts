@@ -36,6 +36,15 @@ describe('findDraftProblems', () => {
     ).toEqual([]);
   });
 
+  it('accepts every input a merge has', () => {
+    const merging = (parameters: Record<string, unknown>, input: number) =>
+      findDraftProblems(
+        draft([start, node('Gộp', 'merge', parameters)], [{ ...link('Giờ', 'Gộp'), input }]),
+      );
+    expect(merging({}, 1)).toEqual([]);
+    expect(merging({ numberInputs: 3 }, 2)).toEqual([]);
+  });
+
   it.each([
     [
       'a step outside the catalog',
@@ -62,6 +71,16 @@ describe('findDraftProblems', () => {
       'an output that is not there',
       draft([start, node('A', 'set')], [link('Giờ', 'A', 1)]),
       'đầu ra',
+    ],
+    [
+      'an input that is not there',
+      draft([start, node('A', 'set')], [{ ...link('Giờ', 'A'), input: 1 }]),
+      'đầu vào',
+    ],
+    [
+      'a third input of a plain merge',
+      draft([start, node('Gộp', 'merge')], [{ ...link('Giờ', 'Gộp'), input: 2 }]),
+      'đầu vào',
     ],
     ['a step nothing leads to', draft([start, node('Rời', 'set')]), 'Rời'],
     [

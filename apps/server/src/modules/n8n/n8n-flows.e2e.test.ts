@@ -1,15 +1,23 @@
+import { request as httpRequest } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { inspect } from 'node:util';
 import {
   createdN8nFlowSchema,
   n8nConnectionSchema,
   n8nFlowListSchema,
   n8nFlowProposalSchema,
+  SESSION_COOKIE_NAME,
 } from '@aiteam/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { APP_LOGGER, type AppLogger } from '../../shared/logging/app-logger';
 import { type FakeN8n, startFakeN8n } from '../../test-support/fake-n8n';
 import { ScriptedEngine } from '../../test-support/scripted-engine';
-import { startTestApplication, type TestApplication } from '../../test-support/test-application';
+import {
+  startTestApplication,
+  TEST_LISTEN_PORT,
+  TEST_SESSION_TOKEN,
+  type TestApplication,
+} from '../../test-support/test-application';
 
 const WORKFLOWS = '/api/v1/workflows';
 
@@ -210,6 +218,42 @@ describe('n8n flows', () => {
       engine.respond = () => Promise.reject(new Error('hỏng'));
       expect((await propose()).statusCode).toBeGreaterThanOrEqual(400);
       expect(engine.requests).toHaveLength(1);
+    });
+
+    it('stops the AI when the user leaves before the answer', async () => {
+      const stopped = new Promise<void>((resolve) => {
+        engine.respond = (_request, signal) =>
+          new Promise((_answer, reject) => {
+            signal.addEventListener('abort', () => {
+              resolve();
+              reject(new Error('stopped'));
+            });
+          });
+      });
+      await app.application.listen(0, '127.0.0.1');
+      const { port } = app.application.getHttpServer().address() as AddressInfo;
+      const host = `127.0.0.1:${TEST_LISTEN_PORT}`;
+      const leaving = httpRequest({
+        port,
+        host: '127.0.0.1',
+        method: 'POST',
+        path: `${connectionUrl}/flow-proposals`,
+        headers: {
+          host,
+          origin: `http://${host}`,
+          cookie: `${SESSION_COOKIE_NAME}=${TEST_SESSION_TOKEN}`,
+          'content-type': 'application/json',
+        },
+      });
+      leaving.on('error', () => undefined);
+      leaving.end(JSON.stringify({ goal: 'Việc', provider: 'claude_code' }));
+      await vi.waitFor(() => expect(engine.requests).toHaveLength(1));
+      leaving.destroy();
+      await stopped;
+      // The next question is not refused as "already running", and no second one was asked.
+      engine.respond = () => answer(draft);
+      await vi.waitFor(async () => expect((await propose()).statusCode).toBe(200));
+      expect(engine.requests).toHaveLength(2);
     });
 
     it('never logs what the user wrote', async () => {

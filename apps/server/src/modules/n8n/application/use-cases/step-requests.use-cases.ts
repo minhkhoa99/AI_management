@@ -6,7 +6,7 @@ import {
   type N8nStepRequest as N8nStepRequestDto,
   type N8nStepRequestQuery,
 } from '@aiteam/contracts';
-import { NotFoundError } from '../../../../shared/errors/app-error';
+import { ConflictError, NotFoundError } from '../../../../shared/errors/app-error';
 import {
   TASK_REPOSITORY,
   type TaskRepository,
@@ -17,6 +17,7 @@ import {
   N8N_STEP_REQUEST_REPOSITORY,
   type N8nStepRequestRepository,
 } from '../../domain/repositories/n8n-step-request.repository';
+import { ReturnStepResultsUseCase } from './return-step-results.use-case';
 
 @Injectable()
 export class ListStepRequestsUseCase {
@@ -71,12 +72,18 @@ export class DecideStepRequestUseCase {
   constructor(
     @Inject(N8N_STEP_REQUEST_REPOSITORY)
     private readonly requestRepository: N8nStepRequestRepository,
+    private readonly returnStepResults: ReturnStepResultsUseCase,
   ) {}
 
   decideStepRequest(requestId: string, { decision, note }: DecideN8nStepRequest): void {
     const request = this.requestRepository.findRequest(requestId);
     if (request === undefined) {
       throw new NotFoundError('Không tìm thấy việc này.', { code: 'N8N_REQUEST_NOT_FOUND' });
+    }
+    if (this.returnStepResults.isSending(requestId)) {
+      throw new ConflictError('Đang gửi kết quả về n8n. Chờ vài giây rồi xem lại.', {
+        code: 'N8N_RESULT_SENDING',
+      });
     }
     if (decision === 'approve') request.approve();
     else if (decision === 'redo') request.sendBack(note);

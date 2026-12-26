@@ -1,8 +1,8 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import type { Schedule } from '@aiteam/contracts';
 import { useApiQuery } from '../../../shared/api/use-api-query';
 import { useEventStream } from '../../../shared/api/use-event-stream';
@@ -44,13 +44,17 @@ export function AutomationsScreen() {
   const searchParams = useSearchParams();
   const openedTaskId = searchParams.get('task');
   /** Set by the bell: the n8n server whose work waits for the user. */
-  const openedN8nId = searchParams.get('n8n');
+  const linkedN8nId = searchParams.get('n8n');
+  const router = useRouter();
   const [tab, setTab] = useState<Tab>('schedules');
-  const [followedN8nId, setFollowedN8nId] = useState<string | null>(null);
-  if (openedN8nId !== followedN8nId) {
-    setFollowedN8nId(openedN8nId);
-    if (openedN8nId !== null) setTab('n8n');
-  }
+  const [openedN8n, setOpenedN8n] = useState({ connectionId: linkedN8nId, visit: 0 });
+  useEffect(() => {
+    if (linkedN8nId === null) return;
+    setTab('n8n');
+    setOpenedN8n(({ visit }) => ({ connectionId: linkedN8nId, visit: visit + 1 }));
+    // Out of the address again, so the same link works a second time.
+    router.replace('/automations/', { scroll: false });
+  }, [linkedN8nId, router]);
   /** undefined: form closed; null: new schedule. */
   const [editedSchedule, setEditedSchedule] = useState<Schedule | null | undefined>(undefined);
   useEventStream('/api/stream/workspace', (updates) => {
@@ -97,7 +101,7 @@ export function AutomationsScreen() {
     return (
       <div className={styles.screen}>
         {tabs}
-        <N8nFlowsTab key={openedN8nId} openedConnectionId={openedN8nId} />
+        <N8nFlowsTab key={openedN8n.visit} openedConnectionId={openedN8n.connectionId} />
       </div>
     );
   }

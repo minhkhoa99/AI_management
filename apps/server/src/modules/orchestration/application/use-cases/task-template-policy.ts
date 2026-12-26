@@ -61,8 +61,8 @@ export class TaskTemplatePolicy {
     const step =
       workflow?.enforce === true ? chooseOutputStep(workflow.steps, outputStepId) : undefined;
     if (step !== undefined && !canMakeResult(step)) {
-      throw new ValidationError('Quy trình không có bước nào do agent làm ra nội dung để gửi.', {
-        code: 'SCHEDULE_OUTPUT_STEP_INVALID',
+      throw new ValidationError('Quy trình không có bước nào do agent làm ra kết quả.', {
+        code: 'RESULT_STEP_INVALID',
       });
     }
     const writers = this.staffDirectory
@@ -79,8 +79,8 @@ export class TaskTemplatePolicy {
       )
     ) {
       throw new ValidationError(
-        'Agent làm ra nội dung phải có quyền sửa file và không dùng Custom API, để ghi được nội dung cần gửi.',
-        { code: 'SCHEDULE_AGENT_CANNOT_WRITE' },
+        'Agent làm ra kết quả phải có quyền sửa file và không dùng Custom API, để ghi được kết quả ra file.',
+        { code: 'RESULT_AGENT_CANNOT_WRITE' },
       );
     }
   }
@@ -96,7 +96,7 @@ export class TaskTemplatePolicy {
     if (step === undefined || !canMakeResult(step)) {
       throw new ValidationError(
         'Bước làm ra kết quả phải là một bước do agent làm (không phải QC) trong quy trình đã chọn.',
-        { code: 'SCHEDULE_OUTPUT_STEP_INVALID' },
+        { code: 'RESULT_STEP_INVALID' },
       );
     }
   }

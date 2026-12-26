@@ -13,7 +13,11 @@ export interface WaitingRun {
 }
 
 export type HandoverProblem =
-  'STEP_ITEM_COUNT' | 'STEP_VERSION_UNKNOWN' | 'STEP_INPUT_TOO_LARGE' | 'RESUME_URL_MISMATCH';
+  | 'STEP_ITEM_COUNT'
+  | 'STEP_VERSION_UNKNOWN'
+  | 'STEP_INPUT_TOO_LARGE'
+  | 'RUN_UNREADABLE'
+  | 'RESUME_URL_MISMATCH';
 
 export type Handover =
   /** A Wait node of the user's own. */

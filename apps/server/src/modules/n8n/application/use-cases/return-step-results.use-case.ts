@@ -27,6 +27,7 @@ const RETRY_DELAY_MAX_MS = 5 * 60_000;
 @Injectable()
 export class ReturnStepResultsUseCase implements OnApplicationShutdown {
   private readonly busyConnections = new Set<string>();
+  private readonly requestsOnTheirWay = new Set<string>();
   private readonly retryDelays = new Map<string, number>();
   private isStopped = false;
 
@@ -42,6 +43,11 @@ export class ReturnStepResultsUseCase implements OnApplicationShutdown {
 
   onApplicationShutdown(): void {
     this.isStopped = true;
+  }
+
+  /** True while n8n may be taking the result right now. */
+  isSending(requestId: string): boolean {
+    return this.requestsOnTheirWay.has(requestId);
   }
 
   /** Never rejects. Ends when every server has answered: do not wait for it. */
@@ -104,7 +110,10 @@ export class ReturnStepResultsUseCase implements OnApplicationShutdown {
     const resumeUrl = this.secretVault.decryptSecret(before.encryptedResumeUrl);
     request.markSent(new Date());
     this.requestRepository.updateRequest(request);
-    const answer = await this.gateway.resumeRun(resumeUrl, before.outcome);
+    this.requestsOnTheirWay.add(requestId);
+    const answer = await this.gateway
+      .resumeRun(resumeUrl, before.outcome)
+      .finally(() => this.requestsOnTheirWay.delete(requestId));
     if (answer === 'unclear') {
       this.retryLater(requestId, 'n8n chưa nhận kết quả.');
       return;

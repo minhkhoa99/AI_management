@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import type { DecideN8nStepRequest, N8nStepRequest } from '@aiteam/contracts';
+import type { DecideN8nStepRequest, N8nRequestStatus, N8nStepRequest } from '@aiteam/contracts';
 import { useApiQuery } from '../../../shared/api/use-api-query';
 import { useEventStream } from '../../../shared/api/use-event-stream';
 import { controlStyles, StatusNotice } from '../../../shared/ui/controls';
@@ -74,14 +74,16 @@ function RequestCard({ request }: { request: N8nStepRequest }) {
         <Link href={`/tasks/?task=${encodeURIComponent(task.id)}`}>Mở task {task.code}</Link>
       )}
       {(isWaiting || status === 'received' || status === 'returning') && (
-        <RequestDecision requestId={id} isWaiting={isWaiting} />
+        <RequestDecision key={status} requestId={id} status={status} />
       )}
     </article>
   );
 }
 
-function RequestDecision({ requestId, isWaiting }: { requestId: string; isWaiting: boolean }) {
+function RequestDecision({ requestId, status }: { requestId: string; status: N8nRequestStatus }) {
+  const isWaiting = status === 'waiting_approval';
   const [note, setNote] = useState('');
+  const [confirmsSkip, setConfirmsSkip] = useState(false);
   const { outcome, isPending, performAction } = useActionOutcome();
   const decide = (decision: DecideN8nStepRequest['decision']) =>
     void performAction(
@@ -127,12 +129,37 @@ function RequestDecision({ requestId, isWaiting }: { requestId: string; isWaitin
         <button
           type="button"
           className={controlStyles.dangerButton}
+          aria-expanded={confirmsSkip}
           disabled={isPending}
-          onClick={() => decide('skip')}
+          onClick={() => setConfirmsSkip(!confirmsSkip)}
         >
-          Bỏ bước này
+          Bỏ bước này…
         </button>
       </div>
+      {confirmsSkip && (
+        <div role="group" aria-label="Xác nhận bỏ bước" className={controlStyles.buttonRow}>
+          <span className={styles.muted}>
+            {status === 'returning'
+              ? 'aiteam sẽ không gửi kết quả nữa. Lần chạy trên n8n có thể đứng chờ mãi, khi đó hãy dừng nó trong n8n.'
+              : 'Luồng nhận kết quả lỗi và chạy tiếp. Không hoàn tác được.'}
+          </span>
+          <button
+            type="button"
+            className={controlStyles.dangerButton}
+            disabled={isPending}
+            onClick={() => decide('skip')}
+          >
+            Bỏ
+          </button>
+          <button
+            type="button"
+            className={controlStyles.secondaryButton}
+            onClick={() => setConfirmsSkip(false)}
+          >
+            Giữ lại
+          </button>
+        </div>
+      )}
     </>
   );
 }

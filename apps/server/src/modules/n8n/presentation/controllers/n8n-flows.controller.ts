@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
+import type { ServerResponse } from 'node:http';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Res } from '@nestjs/common';
 import {
   type CreatedN8nFlow,
   type CreateN8nFlowRequest,
@@ -60,8 +61,14 @@ export class N8nFlowsController {
   proposeN8nFlow(
     @Param('connectionId', connectionIdPipe) connectionId: string,
     @Body(new ZodRequestPipe(proposeN8nFlowRequestSchema)) request: ProposeN8nFlowRequest,
+    @Res({ passthrough: true }) { raw: response }: { raw: ServerResponse },
   ): Promise<N8nFlowProposal> {
-    return this.proposeN8nFlowUseCase.proposeN8nFlow(connectionId, request);
+    // The user closed the panel or the page: the AI must not go on for nobody.
+    const departure = new AbortController();
+    response.once('close', () => {
+      if (!response.writableFinished) departure.abort();
+    });
+    return this.proposeN8nFlowUseCase.proposeN8nFlow(connectionId, request, departure.signal);
   }
 
   @Post('flows')

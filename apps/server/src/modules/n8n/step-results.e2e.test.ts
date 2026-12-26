@@ -3,6 +3,7 @@ import { inspect } from 'node:util';
 import { n8nStepRequestListSchema } from '@aiteam/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { N8nHarness } from '../../test-support/n8n-harness';
+import { N8N_GATEWAY, type N8nGateway } from './application/ports/n8n-gateway.port';
 
 describe('returning results to n8n', { timeout: 60_000 }, () => {
   let harness: N8nHarness;
@@ -259,7 +260,29 @@ describe('returning results to n8n', { timeout: 60_000 }, () => {
       );
       expect((await harness.decide(id, 'redo', 'x')).statusCode).toBe(409);
       expect((await harness.decide(id, 'skip')).statusCode).toBe(204);
-      await harness.waitForStatus(runId, 'abandoned');
+      const skipped = await harness.waitForStatus(runId, 'abandoned');
+      // It was sent and never confirmed: the flow may have it.
+      expect(skipped.problem).toContain('có thể đã nhận');
+    });
+
+    it('cannot take back a result that is on its way', async () => {
+      const step = await harness.createStep();
+      const runId = harness.handOver(step.id);
+      const { id } = await harness.waitForStatus(runId, 'waiting_approval');
+      await harness.decide(id, 'approve');
+      let release = (): void => undefined;
+      const gateway = harness.app.application.get<N8nGateway>(N8N_GATEWAY);
+      const sending = vi
+        .spyOn(gateway, 'resumeRun')
+        .mockImplementation(() => new Promise((resolve) => (release = () => resolve('accepted'))));
+      harness.workOnce();
+      await vi.waitFor(() => expect(sending).toHaveBeenCalled());
+      expect(await harness.decide(id, 'skip')).toMatchObject({
+        statusCode: 409,
+        body: { error: { code: 'N8N_RESULT_SENDING' } },
+      });
+      release();
+      await harness.waitForStatus(runId, 'returned');
     });
   });
 });

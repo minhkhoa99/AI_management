@@ -1,8 +1,11 @@
+/* eslint-disable id-denylist -- `data` is a field name of the n8n API */
 import { inspect } from 'node:util';
 import { n8nConnectionSchema } from '@aiteam/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type FakeN8n, startFakeN8n } from '../../test-support/fake-n8n';
 import { startTestApplication, type TestApplication } from '../../test-support/test-application';
+import { APP_LOGGER, type AppLogger } from '../../shared/logging/app-logger';
+import { LiveUpdateHub } from '../../shared/events/live-update-hub';
 import { ScheduleTasksUseCase } from '../orchestration/application/use-cases/schedule-tasks.use-case';
 import { ReceiveHandoversUseCase } from './application/use-cases/receive-handovers.use-case';
 
@@ -79,6 +82,20 @@ describe('receiving work from n8n', () => {
     expect(readCount()).toBe(1);
   });
 
+  it('announces a wait only the first time, also after a restart', async () => {
+    n8n.startRun('7', 'flow', [{ items: [n8n.handOver('7', 'mat', 'x')] }]);
+    await receiveAfter(0);
+    app.database.exec("UPDATE n8n_step_requests SET status = 'returned'");
+    const published = vi.spyOn(app.application.get(LiveUpdateHub), 'publishLiveUpdate');
+    const logged = vi.spyOn(app.application.get<AppLogger>(APP_LOGGER), 'info');
+    // A new process knows nothing about the waits it read before.
+    Reflect.set(app.application.get(ReceiveHandoversUseCase), 'knownWaits', new Map());
+    await receiveAfter(10);
+    expect(readCount()).toBe(2);
+    expect(published).not.toHaveBeenCalled();
+    expect(logged).not.toHaveBeenCalled();
+  });
+
   it('keeps the address of the waiting run secret', async () => {
     n8n.startRun('7', 'flow', [{ items: [n8n.handOver('7', 'buoc', 'Email')] }]);
     await receiveAfter(0);
@@ -139,6 +156,14 @@ describe('receiving work from n8n', () => {
       ['7', 'abandoned'],
       ['8', 'received'],
     ]);
+    expect(listRequests()[0]?.outcome_json).toContain('RUN_UNREADABLE');
+    // The same run stops again, somewhere aiteam cannot read either.
+    n8n.respondWith('GET', EXECUTIONS, () => ({
+      status: 200,
+      body: { data: [{ id: '7', stoppedAt: 'lần sau' }], nextCursor: null },
+    }));
+    await receiveAfter(10);
+    expect(listRequests().filter(({ execution_id }) => execution_id === '7')).toHaveLength(2);
   });
 
   it('goes on with other runs and flows when n8n fails on one run, and tries it again less often', async () => {

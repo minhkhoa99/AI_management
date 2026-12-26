@@ -78,7 +78,10 @@ export function findDraftProblems(
   if (starts.length !== 1) {
     problems.push(`Luồng phải có đúng một bước bắt đầu, hiện có ${starts.length}.`);
   }
-  for (const { from, output, to } of draft.links) {
+  const inputsByName = new Map(
+    draft.nodes.map((node) => [node.name, countInputs(node, knownByName.get(node.name))]),
+  );
+  for (const { from, output, to, input } of draft.links) {
     const source = knownByName.get(from);
     const target = knownByName.get(to);
     if (source === undefined) problems.push(`Dây nối từ bước không có: "${from}".`);
@@ -89,6 +92,10 @@ export function findDraftProblems(
     if (source !== undefined && output >= source.outputs) {
       problems.push(`Bước "${from}" chỉ có ${source.outputs} đầu ra, không có output ${output}.`);
     }
+    const inputs = inputsByName.get(to);
+    if (inputs !== undefined && target?.isTrigger === false && input >= inputs) {
+      problems.push(`Bước "${to}" chỉ có ${inputs} đầu vào, không có input ${input}.`);
+    }
   }
   if (problems.length > 0) return problems;
 
@@ -97,6 +104,13 @@ export function findDraftProblems(
     if (!depths.has(name)) problems.push(`Không có dây nào dẫn tới bước "${name}".`);
   }
   return problems;
+}
+
+/** A merge may ask for more inputs than usual. */
+function countInputs({ parameters }: N8nDraftNode, known: CatalogNode | undefined): number {
+  const usual = known?.inputs ?? 1;
+  const asked = parameters.numberInputs;
+  return usual > 1 && typeof asked === 'number' ? asked : usual;
 }
 
 /** What the user has to look at before creating the flow. */

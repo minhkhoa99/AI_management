@@ -40,13 +40,14 @@ export class ProposeN8nFlowUseCase {
   async proposeN8nFlow(
     connectionId: string,
     request: ProposeN8nFlowRequest,
+    signal: AbortSignal,
   ): Promise<N8nFlowProposal> {
     requireN8nConnection(this.connectionRepository, connectionId);
     const startedAt = Date.now();
-    let attempt = await this.askForFlow(connectionId, request, []);
+    let attempt = await this.askForFlow(connectionId, request, [], signal);
     let questionCount = 1;
     if (attempt.draft === null && Date.now() - startedAt < SECOND_QUESTION_DEADLINE_MS) {
-      attempt = await this.askForFlow(connectionId, request, attempt.problems);
+      attempt = await this.askForFlow(connectionId, request, attempt.problems, signal);
       questionCount = 2;
     }
     this.logger.info(
@@ -71,6 +72,7 @@ export class ProposeN8nFlowUseCase {
     connectionId: string,
     { goal, revision, provider, connectionId: apiConnectionId, model }: ProposeN8nFlowRequest,
     problems: readonly string[],
+    signal: AbortSignal,
   ): Promise<{ draft: N8nFlowDraft; problems: [] } | { draft: null; problems: string[] }> {
     const savedSteps = this.stepRepository.listSteps();
     const answer = await this.agentRunner.askAgentOnce({
@@ -84,6 +86,7 @@ export class ProposeN8nFlowUseCase {
       },
       prompt: buildFlowProposalPrompt({ goal, revision, savedSteps, problems }),
       runKey: `n8n-flow:${connectionId}`,
+      signal,
     });
     try {
       const draft = readFlowProposal(answer);

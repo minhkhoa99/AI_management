@@ -56,13 +56,18 @@ export const toggleN8nFlow = (connectionId: string, flowId: string, active: bool
     ),
   );
 
-/** Only a draft: nothing is created on n8n. */
-export const proposeN8nFlow = (connectionId: string, request: ProposeN8nFlowRequest) =>
+/** Only a draft: nothing is created on n8n. Aborting also stops the AI. */
+export const proposeN8nFlow = (
+  connectionId: string,
+  request: ProposeN8nFlowRequest,
+  signal: AbortSignal,
+) =>
   sendApiJson(
     'POST',
     `${connectionUrl(connectionId)}/flow-proposals`,
     request,
     n8nFlowProposalSchema,
+    signal,
   );
 
 export const createN8nFlow = (connectionId: string, draft: N8nFlowDraft) =>

@@ -158,9 +158,9 @@ export class SqliteN8nStepRequestRepository implements N8nStepRequestRepository 
     );
   }
 
-  insertRequest(request: N8nStepRequest): void {
+  insertRequest(request: N8nStepRequest): boolean {
     const state = request.toState();
-    this.insertStatement.run(
+    const { changes } = this.insertStatement.run(
       state.id,
       state.connectionId,
       state.flowId,
@@ -174,7 +174,9 @@ export class SqliteN8nStepRequestRepository implements N8nStepRequestRepository 
       state.createdAt,
       ...describeProgress(state),
     );
+    if (Number(changes) === 0) return false;
     this.announceRequestChange();
+    return true;
   }
 
   findRequest(requestId: string): N8nStepRequest | undefined {

@@ -4,7 +4,8 @@ export const N8N_STEP_REQUEST_REPOSITORY = Symbol('N8N_STEP_REQUEST_REPOSITORY')
 
 export interface N8nStepRequestRepository {
   /** Does nothing when this wait of this run was written down before. */
-  insertRequest(request: N8nStepRequest): void;
+  /** false: this wait was written down before. */
+  insertRequest(request: N8nStepRequest): boolean;
   findRequest(requestId: string): N8nStepRequest | undefined;
   updateRequest(request: N8nStepRequest): void;
   /** Open: neither returned nor abandoned. */

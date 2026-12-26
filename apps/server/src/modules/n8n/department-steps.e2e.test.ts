@@ -260,7 +260,7 @@ describe('steps done by departments', { timeout: 60_000 }, () => {
     );
     expect(saved).toMatchObject({
       statusCode: 400,
-      body: { error: { code: 'SCHEDULE_AGENT_CANNOT_WRITE' } },
+      body: { error: { code: 'RESULT_AGENT_CANNOT_WRITE' } },
     });
   });
 

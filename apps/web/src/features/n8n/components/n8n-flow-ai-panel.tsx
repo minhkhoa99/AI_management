@@ -43,14 +43,9 @@ export function N8nFlowAiPanel({
   const drafting = useActionOutcome();
   const creating = useActionOutcome();
   const isPending = drafting.isPending || creating.isPending;
-  // Closing the panel unmounts it; an answer that comes later is dropped.
-  const isMounted = useRef(true);
-  useEffect(() => {
-    isMounted.current = true;
-    return () => {
-      isMounted.current = false;
-    };
-  }, []);
+  // Closing the panel unmounts it and stops the AI.
+  const question = useRef<AbortController | null>(null);
+  useEffect(() => () => question.current?.abort(), []);
 
   const askForFlow = async (event: FormEvent, revisedProposal: N8nFlowProposal | null) => {
     event.preventDefault();
@@ -64,11 +59,13 @@ export function N8nFlowAiPanel({
       return;
     }
     setFormError(null);
+    const asked = new AbortController();
+    question.current = asked;
     const answer = await drafting.performAction(
-      () => proposeN8nFlow(connection.id, parsed.data),
+      () => proposeN8nFlow(connection.id, parsed.data, asked.signal),
       () => null,
     );
-    if (answer !== undefined && isMounted.current) {
+    if (answer !== undefined && !asked.signal.aborted) {
       // Not earlier: a failed question must not bring the create button back.
       creating.clearOutcome();
       setProposal(answer);

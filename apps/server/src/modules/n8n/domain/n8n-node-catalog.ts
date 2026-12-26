@@ -7,6 +7,7 @@ export interface CatalogNode {
   purpose: string;
   isTrigger: boolean;
   outputs: number;
+  inputs: number;
   /** Runs code, calls any address, or can be started from outside: the user reads it first. */
   needsReview: boolean;
   /** The account the user attaches in n8n; null: works without one. */
@@ -28,6 +29,7 @@ const step = (
   purpose,
   isTrigger: false,
   outputs: 1,
+  inputs: 1,
   needsReview: false,
   credentialLabel: null,
   exampleParameters,
@@ -106,7 +108,14 @@ export const N8N_NODE_CATALOG: readonly CatalogNode[] = [
     },
     { outputs: 10 },
   ),
-  step('merge', 3, 'Gộp nhánh', 'Gộp hai nhánh: dây vào input 0 và input 1.', { mode: 'append' }),
+  step(
+    'merge',
+    3,
+    'Gộp nhánh',
+    'Gộp hai nhánh: dây vào input 0 và input 1.',
+    { mode: 'append' },
+    { inputs: 2 },
+  ),
   step(
     'splitInBatches',
     3,
@@ -301,6 +310,7 @@ export const AITEAM_STEP: CatalogNode = {
     "Phòng ban hoặc AI của người dùng làm phần cần suy nghĩ: phân loại, viết, tóm tắt, dịch. step: id của bước có sẵn, hoặc mô tả bước mới; input: biểu thức chọn dữ liệu cần giao. Mỗi lượt chỉ nhận MỘT mục: nhiều mục thì Lặp với batchSize 1, hoặc Gom thành một mục trước. Bước sau đọc kết quả ở $json.body: ok (true/false), text (chữ), data (các trường); các trường của mục trước đó phải lấy lại bằng $('Tên bước').item.json.",
   isTrigger: false,
   outputs: 1,
+  inputs: 1,
   needsReview: false,
   credentialLabel: null,
   exampleParameters: {

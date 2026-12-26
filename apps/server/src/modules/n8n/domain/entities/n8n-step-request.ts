@@ -189,7 +189,11 @@ export class N8nStepRequest {
   /** The flow goes on without a result; one n8n does not take is forgotten. */
   skip(note: string): void {
     if (this.state.status === 'returning') {
-      this.abandon('Bạn đã bỏ việc này khi chưa gửi được kết quả về n8n.');
+      this.abandon(
+        this.state.sentAt === null
+          ? 'Bạn đã bỏ việc này khi chưa gửi kết quả về n8n.'
+          : 'Bạn đã bỏ việc này. Kết quả đã gửi nhưng n8n không xác nhận, nên luồng có thể đã nhận.',
+      );
       return;
     }
     if (this.state.status !== 'waiting_approval' && this.state.status !== 'received') {

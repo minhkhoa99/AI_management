@@ -32,8 +32,9 @@ export function sendApiJson<Schema extends z.ZodType>(
   path: string,
   requestBody: unknown,
   responseSchema: Schema,
+  signal?: AbortSignal,
 ): Promise<z.infer<Schema>> {
-  return requestApi(method, path, requestBody, responseSchema);
+  return requestApi(method, path, requestBody, responseSchema, signal);
 }
 
 /** Write request answered with 204 No Content. */
@@ -64,6 +65,7 @@ async function requestApi<Schema extends z.ZodType>(
   path: string,
   requestBody: unknown,
   responseSchema: Schema | undefined,
+  signal?: AbortSignal,
 ): Promise<z.infer<Schema>> {
   const headers: Record<string, string> = { accept: 'application/json' };
   const isBinary = requestBody instanceof Blob;
@@ -77,6 +79,7 @@ async function requestApi<Schema extends z.ZodType>(
       requestBody === undefined ? undefined : isBinary ? requestBody : JSON.stringify(requestBody),
     credentials: 'same-origin',
     cache: 'no-store',
+    signal,
   });
   const traceId = response.headers.get(TRACE_ID_HEADER);
 

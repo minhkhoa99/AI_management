@@ -231,6 +231,8 @@ export interface OneShotAgentRunner {
     snapshot: EngineSnapshot;
     prompt: string;
     runKey: string;
+    /** Aborted: nobody waits for the answer any more, the run stops. */
+    signal?: AbortSignal;
   }): Promise<string>;
 }
 

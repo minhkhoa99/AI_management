@@ -138,7 +138,7 @@ export class ReceiveHandoversUseCase implements OnApplicationShutdown {
       .slice(0, RUNS_READ_AT_ONCE);
     for (const stoppedRun of unknownRuns) {
       const key = waitKey(stoppedRun);
-      const waitingRun = await this.readRun(connectionId, credentials, flowId, stoppedRun.runId);
+      const waitingRun = await this.readRun(connectionId, credentials, flowId, stoppedRun);
       if (this.isStopped) return;
       // Turned off, or the connection deleted, while n8n was answering.
       if (!this.connectionRepository.listAllowedFlowIds(connectionId).includes(flowId)) return;
@@ -164,7 +164,7 @@ export class ReceiveHandoversUseCase implements OnApplicationShutdown {
     connectionId: string,
     credentials: N8nCredentials,
     flowId: string,
-    runId: string,
+    { runId, stoppedAt }: StoppedRun,
   ): Promise<WaitingRun | 'written' | 'failed' | null> {
     try {
       return await this.gateway.readWaitingRun(credentials, runId);
@@ -177,10 +177,11 @@ export class ReceiveHandoversUseCase implements OnApplicationShutdown {
       }
       this.insertRequest(
         connectionId,
-        { runId, flowId, waitNode: '', waitRound: 0 },
+        // Where it waits is unknown; when it stopped tells its waits apart.
+        { runId, flowId, waitNode: stoppedAt ?? '', waitRound: 0 },
         {
           kind: 'invalid',
-          code: 'STEP_INPUT_TOO_LARGE',
+          code: 'RUN_UNREADABLE',
           message: `Không đọc được lần chạy ${runId}: ${error.message}`,
           resumeUrl: null,
         },
@@ -213,7 +214,7 @@ export class ReceiveHandoversUseCase implements OnApplicationShutdown {
         handover.resumeUrl === null ? null : this.secretVault.encryptSecret(handover.resumeUrl),
       now: new Date(),
     });
-    this.requestRepository.insertRequest(request);
+    if (!this.requestRepository.insertRequest(request)) return;
     this.logger.info(
       { connectionId, requestId: request.id, status: request.toState().status },
       'n8n work received',

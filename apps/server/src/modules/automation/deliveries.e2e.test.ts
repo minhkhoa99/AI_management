@@ -485,7 +485,7 @@ describe('deliveries', { timeout: 60_000 }, () => {
     await setAccess('read_only');
     const other = await createAction();
     expect((await saveSchedule(other.id)).body).toMatchObject({
-      error: { code: 'SCHEDULE_AGENT_CANNOT_WRITE' },
+      error: { code: 'RESULT_AGENT_CANNOT_WRITE' },
     });
   });
 
