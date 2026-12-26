@@ -10,6 +10,7 @@ import { useActionOutcome } from '../../../shared/ui/use-action-outcome';
 import { decideN8nStepRequest, loadN8nStepRequests } from '../n8n-api';
 import { describeRequestStatus } from '../n8n-labels';
 import styles from './n8n.module.css';
+import { StepResult } from './step-result';
 
 function useStepRequests(connectionId: string, flowId?: string) {
   const requests = useApiQuery(`n8n-requests:${connectionId}:${flowId ?? ''}`, () =>
@@ -68,13 +69,7 @@ function RequestCard({ request }: { request: N8nStepRequest }) {
         <summary>Dữ liệu luồng đưa vào</summary>
         <pre>{input === '' ? '(trống)' : input}</pre>
       </details>
-      {result !== null && (
-        <details open={isWaiting}>
-          <summary>Kết quả</summary>
-          <pre>{result.text}</pre>
-          {result.data !== null && <pre>{JSON.stringify(result.data, null, 2)}</pre>}
-        </details>
-      )}
+      {result !== null && <StepResult result={result} isOpen={isWaiting} />}
       {task !== null && (
         <Link href={`/tasks/?task=${encodeURIComponent(task.id)}`}>Mở task {task.code}</Link>
       )}

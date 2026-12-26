@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   n8nBaseUrlSchema,
   n8nFlowDraftSchema,
-  n8nFlowIdSchema,
   proposeN8nFlowRequestSchema,
   saveN8nConnectionRequestSchema,
 } from './n8n';
+import { n8nFlowIdSchema } from './n8n-step-requests';
 
 const node = (name: string, parameters: Record<string, unknown> = {}) => ({
   name,

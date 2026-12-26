@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { type AgentProvider, taskReviewPolicySchema } from './enumerations';
-import { n8nFlowIdSchema } from './n8n';
+import { n8nFlowIdSchema } from './n8n-step-requests';
 import { N8N_STEP_LIMITS, suggestedN8nStepSchema } from './n8n-suggested-step';
 import { entityIdSchema, memberEngineShape } from './organization';
 import { createTaskRequestSchema } from './tasks';
@@ -9,24 +9,6 @@ import { createTaskRequestSchema } from './tasks';
 
 export const N8N_STEP_KINDS = ['department', 'answer'] as const;
 export type N8nStepKind = (typeof N8N_STEP_KINDS)[number];
-
-/**
- * received: waits for its turn. returning: the outcome is written down, n8n does not have it yet.
- * abandoned: the run on n8n no longer waits for it.
- */
-export const N8N_REQUEST_STATUSES = [
-  'received',
-  'working',
-  'waiting_approval',
-  'returning',
-  'returned',
-  'abandoned',
-] as const;
-export const n8nRequestStatusSchema = z.enum(N8N_REQUEST_STATUSES);
-export type N8nRequestStatus = z.infer<typeof n8nRequestStatusSchema>;
-
-/** Requests listed with each flow, newest first. */
-export const N8N_LISTED_REQUESTS = 10;
 
 /**
  * Engines proven to have no tool at all when asked for none. The others can still read files, and
@@ -84,37 +66,12 @@ export const n8nStepSchema = z.object({
 export type N8nStep = z.infer<typeof n8nStepSchema>;
 export const n8nStepListSchema = z.array(n8nStepSchema);
 
-export const n8nStepResultSchema = z.object({
-  text: z.string(),
-  // eslint-disable-next-line id-denylist -- field name the flows on n8n read
-  data: z.record(z.string(), z.unknown()).nullable(),
-});
-export type N8nStepResult = z.infer<typeof n8nStepResultSchema>;
-
-export const n8nStepRequestSchema = z.object({
-  id: entityIdSchema,
-  connectionId: entityIdSchema,
-  flowId: n8nFlowIdSchema,
-  executionId: z.string(),
-  /** null: the step was deleted. */
-  stepId: entityIdSchema.nullable(),
-  stepName: z.string(),
-  status: n8nRequestStatusSchema,
-  /** What the flow handed over, as text. */
-  input: z.string(),
-  result: n8nStepResultSchema.nullable(),
-  /** Why it failed, waits or was abandoned. */
-  problem: z.string().nullable(),
-  task: z.object({ id: entityIdSchema, code: z.string() }).nullable(),
-  createdAt: z.string(),
-});
-export type N8nStepRequest = z.infer<typeof n8nStepRequestSchema>;
-export const n8nStepRequestListSchema = z.array(n8nStepRequestSchema);
-
 export const n8nStepRequestQuerySchema = z.union([
   /** Without a flow: everything of that server that is not returned or abandoned. */
   z.object({ connectionId: entityIdSchema, flowId: n8nFlowIdSchema.optional() }).strict(),
   z.object({ status: z.literal('waiting_approval') }).strict(),
+  /** The work a task was made for; empty when no flow waits for that task. */
+  z.object({ taskId: entityIdSchema }).strict(),
 ]);
 export type N8nStepRequestQuery = z.infer<typeof n8nStepRequestQuerySchema>;
 

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { n8nFlowIdSchema } from './n8n-step-requests';
 import { suggestedN8nStepSchema } from './n8n-suggested-step';
 import { entityIdSchema, memberEngineShape } from './organization';
 import { apiBaseUrlSchema } from './providers';
@@ -47,8 +48,6 @@ export const n8nConnectionCheckSchema = z.object({
 export type N8nConnectionCheck = z.infer<typeof n8nConnectionCheckSchema>;
 
 // ---- Flows ----------------------------------------------------------------------------------
-
-export const n8nFlowIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'Mã luồng không hợp lệ');
 
 /** Never stored: read from n8n each time. `unknown`: a status this version does not know. */
 export const N8N_RUN_STATUSES = [

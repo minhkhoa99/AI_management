@@ -32,6 +32,10 @@ export class ListStepRequestsUseCase {
 
   private findRequests(query: N8nStepRequestQuery): N8nStepRequest[] {
     if ('status' in query) return this.requestRepository.listRequestsWaitingApproval();
+    if ('taskId' in query) {
+      const request = this.requestRepository.findRequestOfTask(query.taskId);
+      return request === undefined ? [] : [request];
+    }
     const { connectionId, flowId } = query;
     return flowId === undefined
       ? this.requestRepository.listOpenRequestsOfConnection(connectionId)

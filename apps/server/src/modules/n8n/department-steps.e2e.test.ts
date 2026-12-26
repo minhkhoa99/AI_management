@@ -7,6 +7,7 @@ import {
   type Department,
   departmentSchema,
   n8nStepListSchema,
+  n8nStepRequestListSchema,
   workflowSchema,
 } from '@aiteam/contracts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -202,6 +203,14 @@ describe('steps done by departments', { timeout: 60_000 }, () => {
     expect((await harness.listRequests())[0]?.status).toBe('working');
     const pending = await harness.app.callApi('GET', '/api/approvals?status=pending');
     const [approval] = pending.body as Array<{ id: string }>;
+    // The user reads the result itself where they decide, not the agent's report about it.
+    const reviewed = await harness.app.callApi(
+      'GET',
+      `/api/n8n/step-requests?taskId=${readTask()?.id}`,
+    );
+    expect(n8nStepRequestListSchema.parse(reviewed.body)).toMatchObject([
+      { status: 'working', result: { text: 'Bài viết' } },
+    ]);
     await harness.app.callApi('POST', `/api/approvals/${approval?.id}/decision`, {
       approved: true,
       note: '',

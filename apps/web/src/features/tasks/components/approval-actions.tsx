@@ -1,17 +1,17 @@
 'use client';
 
-import Link from 'next/link';
 import { useState } from 'react';
 import type { Approval } from '@aiteam/contracts';
 import { controlStyles, StatusNotice } from '../../../shared/ui/controls';
 import { useActionOutcome } from '../../../shared/ui/use-action-outcome';
 import { decideApproval } from '../tasks-api';
+import { ReviewedResult } from './reviewed-result';
 import styles from './tasks.module.css';
 
 const APPROVAL_KIND_LABELS: Record<Approval['kind'], string> = {
   step_gate: 'Duyệt bước',
   sensitive_action: 'Việc nhạy cảm cần duyệt',
-  final_review: 'Duyệt kết quả của lịch',
+  final_review: 'Duyệt kết quả',
 };
 
 /** One approval request: what is asked (agent text, shown as plain text) and the decision. */
@@ -31,11 +31,7 @@ export function ApprovalActions({ approval }: { approval: Approval }) {
       </span>
       <span className={styles.factValue}>{approval.summary}</span>
       <p className={styles.approvalRequest}>{approval.request}</p>
-      {approval.kind === 'final_review' && (
-        <Link href={`/automations/?task=${encodeURIComponent(approval.task.id)}`}>
-          Xem lần chạy và nội dung sẽ gửi
-        </Link>
-      )}
+      {approval.kind === 'final_review' && <ReviewedResult taskId={approval.task.id} />}
       <label className={controlStyles.field}>
         Ghi chú cho agent (không bắt buộc)
         <input
