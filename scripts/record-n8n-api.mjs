@@ -3,13 +3,21 @@
 //
 //   N8N_URL=http://localhost:5679 N8N_API_KEY=... node scripts/record-n8n-api.mjs
 //
+// With --check-catalog it records nothing: it turns on one flow per step of the AI's node catalog, to
+// make sure n8n accepts every example (accounts and lists left to the user are fine).
+//
 // Use a throw-away n8n. The script creates one flow, turns it on and off, and deletes it. The key
 // needs workflow:create/read/list/activate/deactivate/delete and execution:list. Only fields the
 // gateway reads are written, so no account of the server ends up in the fixture.
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { transform } from 'esbuild';
 
 const FIXTURE_URL = new URL(
   '../apps/server/src/modules/n8n/infrastructure/adapters/__fixtures__/n8n-api.json',
+  import.meta.url,
+);
+const CATALOG_URL = new URL(
+  '../apps/server/src/modules/n8n/domain/n8n-node-catalog.ts',
   import.meta.url,
 );
 const { N8N_URL, N8N_API_KEY } = process.env;
@@ -69,7 +77,56 @@ const flowMissingCredential = {
 };
 
 const createdIds = [];
-try {
+
+/** Turns on "schedule → step" for every catalog entry; returns how many n8n refused. */
+async function checkCatalog() {
+  const catalogSource = readFileSync(CATALOG_URL, 'utf8');
+  const { code } = await transform(catalogSource, { loader: 'ts', format: 'esm' });
+  const { N8N_NODE_CATALOG } = await import(
+    `data:text/javascript;base64,${Buffer.from(code).toString('base64')}`
+  );
+  const start = {
+    ...schedule,
+    name: 'Bắt đầu',
+    parameters: { rule: { interval: [{ field: 'days' }] } },
+  };
+  let refusedCount = 0;
+  for (const { type, typeVersion, isTrigger, exampleParameters } of N8N_NODE_CATALOG) {
+    const tried = {
+      id: 'n2',
+      name: 'Thử',
+      type,
+      typeVersion,
+      position: [240, 0],
+      parameters: exampleParameters,
+    };
+    const created = await callN8n('POST', '/workflows', {
+      name: `Thử ${type}`,
+      nodes: isTrigger ? [tried] : [start, tried],
+      connections: isTrigger ? {} : { 'Bắt đầu': link('Thử') },
+      settings: { executionOrder: 'v1' },
+    });
+    createdIds.push(created.body.id);
+    const activated = await callN8n('POST', `/workflows/${created.body.id}/activate`, {});
+    const reasons = (activated.body.message ?? '').match(/^ {2}- .*$/gm) ?? [];
+    // Accounts, and lists the user picks from, are filled in on n8n.
+    const pickedParameters = Object.keys(exampleParameters).filter(
+      (key) => exampleParameters[key]?.mode === 'list' && exampleParameters[key].value === '',
+    );
+    const isLeftToUser = (reason) =>
+      reason.includes('Missing required credential') ||
+      pickedParameters.some((key) => reason.endsWith(`required parameters: ${key}`));
+    const accepted =
+      activated.status === 200 || (reasons.length > 0 && reasons.every(isLeftToUser));
+    if (!accepted) refusedCount += 1;
+    console.log(
+      `${accepted ? 'ok  ' : 'FAIL'} ${type} ${typeVersion} ${activated.status === 200 ? '' : activated.body.message}`,
+    );
+  }
+  return refusedCount;
+}
+
+async function recordAnswers() {
   const created = await callN8n('POST', '/workflows', flow);
   createdIds.push(created.body.id);
   const incomplete = await callN8n('POST', '/workflows', flowMissingCredential);
@@ -106,9 +163,23 @@ try {
   };
   writeFileSync(FIXTURE_URL, `${JSON.stringify(fixture, null, 2)}\n`);
   console.log(`Wrote ${FIXTURE_URL.pathname}`);
+}
+
+try {
+  if (process.argv.includes('--check-catalog')) {
+    if ((await checkCatalog()) > 0) process.exitCode = 1;
+  } else {
+    await recordAnswers();
+  }
 } finally {
+  for (const id of createdIds) await callN8n('POST', `/workflows/${id}/deactivate`, {});
   for (const id of createdIds) {
-    const removed = await callN8n('DELETE', `/workflows/${id}`);
+    // n8n answers 409 while it is still turning the flow off.
+    let removed = await callN8n('DELETE', `/workflows/${id}`);
+    for (let attempt = 0; removed.status === 409 && attempt < 10; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      removed = await callN8n('DELETE', `/workflows/${id}`);
+    }
     if (removed.status !== 200) console.error(`Flow ${id} was not deleted: ${removed.status}`);
   }
 }
