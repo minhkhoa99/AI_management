@@ -5,6 +5,17 @@ export const N8N_STEP_REQUEST_REPOSITORY = Symbol('N8N_STEP_REQUEST_REPOSITORY')
 export interface N8nStepRequestRepository {
   /** Does nothing when this wait of this run was written down before. */
   insertRequest(request: N8nStepRequest): void;
-  /** Neither returned nor abandoned. */
+  findRequest(requestId: string): N8nStepRequest | undefined;
+  updateRequest(request: N8nStepRequest): void;
+  /** Open: neither returned nor abandoned. */
   hasOpenRequestOfRun(connectionId: string, executionId: string): boolean;
+  hasOpenRequestOfStep(stepId: string): boolean;
+  hasRequestInWork(stepId: string): boolean;
+  /** The next one of the step in line, even when it must still wait. */
+  findOldestReceived(stepId: string): N8nStepRequest | undefined;
+  countStartedSince(stepId: string, since: string): number;
+  /** The step changed: what waited for a limit or an engine may start now. */
+  clearWaits(stepId: string): void;
+  /** Work an AI had not finished when the app stopped goes back in line. */
+  requeueInterruptedAnswers(): void;
 }

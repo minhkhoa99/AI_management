@@ -1,5 +1,6 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { TaskSchedulerLoop } from '../../../orchestration/infrastructure/adapters/task-scheduler.loop';
+import { AnswerStepRequestsUseCase } from '../../application/use-cases/answer-step-requests.use-case';
 import { ReceiveHandoversUseCase } from '../../application/use-cases/receive-handovers.use-case';
 
 /**
@@ -11,11 +12,16 @@ export class N8nHandoversTrigger implements OnModuleInit {
   constructor(
     private readonly taskSchedulerLoop: TaskSchedulerLoop,
     private readonly receiveHandoversUseCase: ReceiveHandoversUseCase,
+    private readonly answerStepRequestsUseCase: AnswerStepRequestsUseCase,
   ) {}
 
   onModuleInit(): void {
     this.taskSchedulerLoop.addPassPreparation(() => {
       void this.receiveHandoversUseCase.receiveHandovers();
+      return Promise.resolve();
+    });
+    this.taskSchedulerLoop.addPassPreparation(() => {
+      this.answerStepRequestsUseCase.startAnswering();
       return Promise.resolve();
     });
   }

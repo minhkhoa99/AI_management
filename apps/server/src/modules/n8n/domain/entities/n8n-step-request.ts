@@ -1,4 +1,9 @@
-import type { N8nRequestStatus, N8nStepResult } from '@aiteam/contracts';
+import {
+  N8N_STEP_LIMITS,
+  type N8nRequestStatus,
+  type N8nStepResult,
+  type TaskReviewPolicy,
+} from '@aiteam/contracts';
 import type { Handover, WaitingRun } from '../handover';
 
 /** The exact body n8n gets. */
@@ -87,6 +92,42 @@ export class N8nStepRequest {
 
   get id(): string {
     return this.state.id;
+  }
+
+  start(now: Date): void {
+    this.state = {
+      ...this.state,
+      status: 'working',
+      startedAt: this.state.startedAt ?? now.toISOString(),
+      runAfter: null,
+      problem: null,
+    };
+  }
+
+  /** Back in line, not before `until`. */
+  postpone(until: Date, problem: string, { countsAttempt }: { countsAttempt: boolean }): void {
+    this.state = {
+      ...this.state,
+      status: 'received',
+      runAfter: until.toISOString(),
+      problem,
+      attempts: this.state.attempts + (countsAttempt ? 1 : 0),
+    };
+  }
+
+  complete(result: N8nStepResult, reviewPolicy: TaskReviewPolicy): void {
+    const outcome: StepOutcome = { ok: true, ...result };
+    if (Buffer.byteLength(JSON.stringify(outcome)) > N8N_STEP_LIMITS.resultBytes) {
+      this.refuse('RESULT_TOO_LARGE', 'Kết quả quá 1 MB.');
+      return;
+    }
+    this.state = {
+      ...this.state,
+      status: reviewPolicy === 'final_review' ? 'waiting_approval' : 'returning',
+      outcome,
+      problem: null,
+      runAfter: null,
+    };
   }
 
   /** The flow gets ok = false; without an address nobody can tell it. */

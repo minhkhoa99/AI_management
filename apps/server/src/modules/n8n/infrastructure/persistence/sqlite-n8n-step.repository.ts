@@ -21,18 +21,65 @@ const STEP_COLUMNS =
 
 @Injectable()
 export class SqliteN8nStepRepository implements N8nStepRepository {
+  private readonly selectAllStatement: StatementSync;
   private readonly selectByIdStatement: StatementSync;
+  private readonly insertStatement: StatementSync;
+  private readonly updateStatement: StatementSync;
+  private readonly deleteStatement: StatementSync;
 
   constructor(@Inject(SQLITE_DATABASE) database: DatabaseSync) {
+    this.selectAllStatement = database.prepare(
+      `SELECT ${STEP_COLUMNS} FROM n8n_steps ORDER BY rowid`,
+    );
     this.selectByIdStatement = database.prepare(
       `SELECT ${STEP_COLUMNS} FROM n8n_steps WHERE id = ?`,
     );
+    this.insertStatement = database.prepare(
+      `INSERT INTO n8n_steps (name, instructions, result_json, review_policy, daily_limit, runner_json, department_id, problem, id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    this.updateStatement = database.prepare(
+      `UPDATE n8n_steps SET name = ?, instructions = ?, result_json = ?, review_policy = ?,
+         daily_limit = ?, runner_json = ?, department_id = ?, problem = ?, retry_after = NULL WHERE id = ?`,
+    );
+    this.deleteStatement = database.prepare('DELETE FROM n8n_steps WHERE id = ?');
+  }
+
+  listSteps(): N8nStep[] {
+    return (this.selectAllStatement.all() as unknown as N8nStepRow[]).map(restoreStep);
   }
 
   findStep(stepId: string): N8nStep | undefined {
     const row = this.selectByIdStatement.get(stepId) as N8nStepRow | undefined;
     return row === undefined ? undefined : restoreStep(row);
   }
+
+  insertStep(step: N8nStep): void {
+    this.insertStatement.run(...describeColumns(step));
+  }
+
+  updateStep(step: N8nStep): void {
+    this.updateStatement.run(...describeColumns(step));
+  }
+
+  deleteStep(stepId: string): void {
+    this.deleteStatement.run(stepId);
+  }
+}
+
+/** In the order of the insert and update statements, the id last. */
+function describeColumns(step: N8nStep): Array<string | number | null> {
+  return [
+    step.name,
+    step.instructions,
+    JSON.stringify(step.result),
+    step.reviewPolicy,
+    step.dailyLimit,
+    JSON.stringify(step.runner),
+    step.runner.kind === 'department' ? step.runner.task.departmentId : null,
+    step.problem,
+    step.id,
+  ];
 }
 
 function restoreStep(row: N8nStepRow): N8nStep {
