@@ -1,0 +1,384 @@
+{
+  "createFlow": {
+    "status": 200,
+    "body": {
+      "id": "VKVgcPqHi72J04la",
+      "name": "Mẫu ghi API",
+      "active": false,
+      "isArchived": false,
+      "nodes": [
+        {
+          "id": "n1",
+          "name": "Mỗi phút",
+          "type": "n8n-nodes-base.scheduleTrigger",
+          "typeVersion": 1.2,
+          "position": [0, 0],
+          "parameters": {
+            "rule": {
+              "interval": [
+                {
+                  "field": "seconds",
+                  "secondsInterval": 2
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "n2",
+          "name": "Ghi ngày",
+          "type": "n8n-nodes-base.set",
+          "typeVersion": 3.4,
+          "position": [240, 0],
+          "parameters": {
+            "options": {}
+          }
+        },
+        {
+          "id": "n3",
+          "name": "Kết thúc",
+          "type": "n8n-nodes-base.noOp",
+          "typeVersion": 1,
+          "position": [240, 0],
+          "parameters": {}
+        }
+      ],
+      "connections": {
+        "Mỗi phút": {
+          "main": [
+            [
+              {
+                "node": "Ghi ngày",
+                "type": "main",
+                "index": 0
+              }
+            ]
+          ]
+        },
+        "Ghi ngày": {
+          "main": [
+            [
+              {
+                "node": "Kết thúc",
+                "type": "main",
+                "index": 0
+              }
+            ]
+          ]
+        }
+      },
+      "settings": {
+        "executionOrder": "v1"
+      }
+    }
+  },
+  "activateFlow": {
+    "status": 200,
+    "body": {
+      "id": "VKVgcPqHi72J04la",
+      "name": "Mẫu ghi API",
+      "active": true,
+      "isArchived": false,
+      "nodes": [
+        {
+          "id": "n1",
+          "name": "Mỗi phút",
+          "type": "n8n-nodes-base.scheduleTrigger",
+          "typeVersion": 1.2,
+          "position": [0, 0],
+          "parameters": {
+            "rule": {
+              "interval": [
+                {
+                  "field": "seconds",
+                  "secondsInterval": 2
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "n2",
+          "name": "Ghi ngày",
+          "type": "n8n-nodes-base.set",
+          "typeVersion": 3.4,
+          "position": [240, 0],
+          "parameters": {
+            "options": {}
+          }
+        },
+        {
+          "id": "n3",
+          "name": "Kết thúc",
+          "type": "n8n-nodes-base.noOp",
+          "typeVersion": 1,
+          "position": [240, 0],
+          "parameters": {}
+        }
+      ],
+      "connections": {
+        "Mỗi phút": {
+          "main": [
+            [
+              {
+                "node": "Ghi ngày",
+                "type": "main",
+                "index": 0
+              }
+            ]
+          ]
+        },
+        "Ghi ngày": {
+          "main": [
+            [
+              {
+                "node": "Kết thúc",
+                "type": "main",
+                "index": 0
+              }
+            ]
+          ]
+        }
+      },
+      "settings": {
+        "executionOrder": "v1"
+      }
+    }
+  },
+  "activateRefused": {
+    "status": 400,
+    "body": {
+      "message": "Cannot publish workflow: 1 node have configuration issues:\n\nNode \"Gửi\":\n  - Missing required credential: telegramApi"
+    }
+  },
+  "deactivateFlow": {
+    "status": 200,
+    "body": {
+      "id": "VKVgcPqHi72J04la",
+      "name": "Mẫu ghi API",
+      "active": false,
+      "isArchived": false,
+      "nodes": [
+        {
+          "id": "n1",
+          "name": "Mỗi phút",
+          "type": "n8n-nodes-base.scheduleTrigger",
+          "typeVersion": 1.2,
+          "position": [0, 0],
+          "parameters": {
+            "rule": {
+              "interval": [
+                {
+                  "field": "seconds",
+                  "secondsInterval": 2
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "n2",
+          "name": "Ghi ngày",
+          "type": "n8n-nodes-base.set",
+          "typeVersion": 3.4,
+          "position": [240, 0],
+          "parameters": {
+            "options": {}
+          }
+        },
+        {
+          "id": "n3",
+          "name": "Kết thúc",
+          "type": "n8n-nodes-base.noOp",
+          "typeVersion": 1,
+          "position": [240, 0],
+          "parameters": {}
+        }
+      ],
+      "connections": {
+        "Mỗi phút": {
+          "main": [
+            [
+              {
+                "node": "Ghi ngày",
+                "type": "main",
+                "index": 0
+              }
+            ]
+          ]
+        },
+        "Ghi ngày": {
+          "main": [
+            [
+              {
+                "node": "Kết thúc",
+                "type": "main",
+                "index": 0
+              }
+            ]
+          ]
+        }
+      },
+      "settings": {
+        "executionOrder": "v1"
+      }
+    }
+  },
+  "listFlows": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "id": "LmxSqhzkYT6SB9UZ",
+          "name": "Mẫu thiếu tài khoản",
+          "active": false,
+          "isArchived": false,
+          "nodes": [
+            {
+              "id": "n1",
+              "name": "Mỗi phút",
+              "type": "n8n-nodes-base.scheduleTrigger",
+              "typeVersion": 1.2,
+              "position": [0, 0],
+              "parameters": {
+                "rule": {
+                  "interval": [
+                    {
+                      "field": "seconds",
+                      "secondsInterval": 2
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "id": "n2",
+              "name": "Gửi",
+              "type": "n8n-nodes-base.telegram",
+              "typeVersion": 1.2,
+              "position": [240, 0],
+              "parameters": {
+                "chatId": "1",
+                "text": "x"
+              },
+              "webhookId": "b1db7611-e99f-41fa-bccf-f37621205e69"
+            }
+          ],
+          "connections": {
+            "Mỗi phút": {
+              "main": [
+                [
+                  {
+                    "node": "Gửi",
+                    "type": "main",
+                    "index": 0
+                  }
+                ]
+              ]
+            }
+          },
+          "settings": {
+            "executionOrder": "v1"
+          }
+        },
+        {
+          "id": "VKVgcPqHi72J04la",
+          "name": "Mẫu ghi API",
+          "active": false,
+          "isArchived": false,
+          "nodes": [
+            {
+              "id": "n1",
+              "name": "Mỗi phút",
+              "type": "n8n-nodes-base.scheduleTrigger",
+              "typeVersion": 1.2,
+              "position": [0, 0],
+              "parameters": {
+                "rule": {
+                  "interval": [
+                    {
+                      "field": "seconds",
+                      "secondsInterval": 2
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "id": "n2",
+              "name": "Ghi ngày",
+              "type": "n8n-nodes-base.set",
+              "typeVersion": 3.4,
+              "position": [240, 0],
+              "parameters": {
+                "options": {}
+              }
+            },
+            {
+              "id": "n3",
+              "name": "Kết thúc",
+              "type": "n8n-nodes-base.noOp",
+              "typeVersion": 1,
+              "position": [240, 0],
+              "parameters": {}
+            }
+          ],
+          "connections": {
+            "Mỗi phút": {
+              "main": [
+                [
+                  {
+                    "node": "Ghi ngày",
+                    "type": "main",
+                    "index": 0
+                  }
+                ]
+              ]
+            },
+            "Ghi ngày": {
+              "main": [
+                [
+                  {
+                    "node": "Kết thúc",
+                    "type": "main",
+                    "index": 0
+                  }
+                ]
+              ]
+            }
+          },
+          "settings": {
+            "executionOrder": "v1"
+          }
+        }
+      ],
+      "nextCursor": null
+    }
+  },
+  "listExecutions": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "id": "2",
+          "workflowId": "VKVgcPqHi72J04la",
+          "status": "success",
+          "startedAt": "2026-12-26T06:16:48.070Z",
+          "stoppedAt": "2026-12-26T06:16:48.079Z",
+          "mode": "trigger",
+          "finished": true
+        },
+        {
+          "id": "1",
+          "workflowId": "VKVgcPqHi72J04la",
+          "status": "success",
+          "startedAt": "2026-12-26T06:16:46.064Z",
+          "stoppedAt": "2026-12-26T06:16:46.078Z",
+          "mode": "trigger",
+          "finished": true
+        }
+      ],
+      "nextCursor": null
+    }
+  }
+}
