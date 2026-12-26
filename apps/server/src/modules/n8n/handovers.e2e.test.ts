@@ -141,6 +141,34 @@ describe('receiving work from n8n', () => {
     ]);
   });
 
+  it('goes on with other runs and flows when n8n fails on one run, and tries it again less often', async () => {
+    allowFlow(connectionId, 'khac');
+    let isBroken = true;
+    let brokenReads = 0;
+    n8n.startRun('1', 'flow', [{ items: [n8n.handOver('1', 'buoc', 'Hỏng')] }]);
+    n8n.startRun('2', 'flow', [{ items: [n8n.handOver('2', 'buoc', 'Sau')] }]);
+    n8n.startRun('3', 'khac', [{ items: [n8n.handOver('3', 'buoc', 'Luồng khác')] }]);
+    n8n.respondWith('GET', `${EXECUTIONS}/1`, () => {
+      brokenReads += 1;
+      return isBroken
+        ? { status: 500, body: { message: 'boom' } }
+        : {
+            status: 200,
+            body: { id: '1', workflowId: 'flow', status: 'success' },
+          };
+    });
+    await receiveAfter(0);
+    expect(listRequests().map(({ input_text }) => input_text)).toEqual(['Sau', 'Luồng khác']);
+    // After 10, 20 and 40 more seconds.
+    for (let second = 0; second < 70; second += 10) await receiveAfter(10);
+    expect(brokenReads).toBe(4);
+    // The server itself is still asked every 10 seconds.
+    expect(listCount()).toBe(16);
+    isBroken = false;
+    await receiveAfter(80);
+    expect(brokenReads).toBe(5);
+  });
+
   it('takes the oldest runs first, a few at a time', async () => {
     for (let index = 0; index < 60; index += 1) {
       n8n.startRun(`${index}`, 'flow', [{ items: [n8n.handOver(`${index}`, 'buoc', index)] }]);

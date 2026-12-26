@@ -155,6 +155,24 @@ describe('steps answered by AI alone', { timeout: 60_000 }, () => {
     await waitForStatus(handOver(step.id), 'returning', 'returned');
   });
 
+  it('waits for the user when they ask for approval while the AI still answers', async () => {
+    let answer = (_text: string): void => undefined;
+    harness.engine.respond = () => new Promise((resolve) => (answer = resolve));
+    const step = await harness.createStep({ reviewPolicy: 'unattended' });
+    const runId = harness.handOver(step.id);
+    await harness.waitForStatus(runId, 'working');
+    const saved = await harness.app.callApi(
+      'PUT',
+      `/api/n8n/steps/${step.id}`,
+      harness.stepBody({ reviewPolicy: 'final_review' }),
+    );
+    expect(saved.statusCode).toBe(200);
+    answer('Hỏi giá');
+    await harness.waitForStatus(runId, 'waiting_approval', 'returned');
+    expect((await harness.listRequests())[0]?.status).toBe('waiting_approval');
+    expect(harness.n8n.answers).toEqual([]);
+  });
+
   it('does one piece of work per step at a time, two in all', async () => {
     const answers = new Map<string, () => void>();
     engine.respond = (request) =>

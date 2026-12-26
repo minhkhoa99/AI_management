@@ -23,6 +23,10 @@ import { buildAnswerPrompt } from '../../domain/answer-prompt';
 import type { N8nStep } from '../../domain/entities/n8n-step';
 import type { N8nStepRequest } from '../../domain/entities/n8n-step-request';
 import {
+  N8N_STEP_REPOSITORY,
+  type N8nStepRepository,
+} from '../../domain/repositories/n8n-step.repository';
+import {
   N8N_STEP_REQUEST_REPOSITORY,
   type N8nStepRequestRepository,
 } from '../../domain/repositories/n8n-step-request.repository';
@@ -64,6 +68,7 @@ export class AnswerStepRequestsUseCase implements OnModuleInit {
   private readonly requestsInWork = new Set<string>();
 
   constructor(
+    @Inject(N8N_STEP_REPOSITORY) private readonly stepRepository: N8nStepRepository,
     @Inject(N8N_STEP_REQUEST_REPOSITORY)
     private readonly requestRepository: N8nStepRequestRepository,
     @Inject(AGENT_RUN_PREPARER) private readonly runPreparer: AgentRunPreparer,
@@ -110,7 +115,14 @@ export class AnswerStepRequestsUseCase implements OnModuleInit {
           : null;
       this.updateInWork(request.id, (current) => {
         if (end.kind === 'done') {
-          current.complete(end.result, step.reviewPolicy);
+          // The user may have asked for approval while the AI was answering.
+          const policies = [step, this.stepRepository.findStep(step.id)].map(
+            (known) => known?.reviewPolicy,
+          );
+          current.complete(
+            end.result,
+            policies.includes('final_review') ? 'final_review' : 'unattended',
+          );
         } else if (quotaWait !== null) {
           current.postpone(new Date(quotaWait.runAfter), buildQuotaWaitNote(quotaWait), {
             countsAttempt: false,

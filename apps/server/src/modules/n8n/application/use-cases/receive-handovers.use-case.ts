@@ -34,6 +34,12 @@ const POLL_INTERVAL_MAX_MS = 5 * 60_000;
 /** Runs read per flow each time; the others wait for the next time. */
 const RUNS_READ_AT_ONCE = 10;
 
+/** When a wait is worth reading again; Infinity once it was read. */
+interface KnownWait {
+  dueAt: number;
+  intervalMs: number;
+}
+
 interface PollState {
   isAsking: boolean;
   dueAt: number;
@@ -48,7 +54,7 @@ interface PollState {
 export class ReceiveHandoversUseCase implements OnApplicationShutdown {
   private readonly pollStates = new Map<string, PollState>();
   /** Waits already looked at, per flow: a wait of the user's own is read once. */
-  private readonly knownWaits = new Map<string, Set<string>>();
+  private readonly knownWaits = new Map<string, Map<string, KnownWait>>();
   private isStopped = false;
 
   constructor(
@@ -118,41 +124,57 @@ export class ReceiveHandoversUseCase implements OnApplicationShutdown {
     if (this.isStopped) return;
     const listedKeys = new Set(listed.map(waitKey));
     const flowKey = `${connectionId} ${flowId}`;
-    const known = new Set(
-      [...(this.knownWaits.get(flowKey) ?? [])].filter((key) => listedKeys.has(key)),
+    const known = new Map(
+      [...(this.knownWaits.get(flowKey) ?? [])].filter(([key]) => listedKeys.has(key)),
     );
     this.knownWaits.set(flowKey, known);
     const unknownRuns = listed
       .filter(
         (stoppedRun) =>
-          !known.has(waitKey(stoppedRun)) &&
+          Date.now() >= (known.get(waitKey(stoppedRun))?.dueAt ?? 0) &&
           !this.requestRepository.hasOpenRequestOfRun(connectionId, stoppedRun.runId),
       )
       .reverse()
       .slice(0, RUNS_READ_AT_ONCE);
     for (const stoppedRun of unknownRuns) {
+      const key = waitKey(stoppedRun);
       const waitingRun = await this.readRun(connectionId, credentials, flowId, stoppedRun.runId);
       if (this.isStopped) return;
       // Turned off, or the connection deleted, while n8n was answering.
       if (!this.connectionRepository.listAllowedFlowIds(connectionId).includes(flowId)) return;
       if (waitingRun === null) continue;
+      if (waitingRun === 'failed') {
+        const intervalMs = Math.min(
+          (known.get(key)?.intervalMs ?? POLL_INTERVAL_MS / 2) * 2,
+          POLL_INTERVAL_MAX_MS,
+        );
+        known.set(key, { dueAt: Date.now() + intervalMs, intervalMs });
+        continue;
+      }
       if (waitingRun !== 'written') this.writeRequest(connectionId, credentials, waitingRun);
-      known.add(waitKey(stoppedRun));
+      known.set(key, { dueAt: Infinity, intervalMs: 0 });
     }
   }
 
-  /** A run with an answer nobody can read is shown to the user; it never blocks the others. */
+  /**
+   * A run with an answer nobody can read is shown to the user. One that n8n fails on is tried again
+   * later. Neither blocks the other runs and flows.
+   */
   private async readRun(
     connectionId: string,
     credentials: N8nCredentials,
     flowId: string,
     runId: string,
-  ): Promise<WaitingRun | 'written' | null> {
+  ): Promise<WaitingRun | 'written' | 'failed' | null> {
     try {
       return await this.gateway.readWaitingRun(credentials, runId);
     } catch (error) {
-      if (!(error instanceof AppError) || error.code !== 'N8N_ANSWER_INVALID') throw error;
+      if (!(error instanceof AppError)) throw error;
       if (this.isStopped) return null;
+      if (error.code !== 'N8N_ANSWER_INVALID') {
+        this.logger.warn({ connectionId, flowId, runId, code: error.code }, 'n8n run not readable');
+        return 'failed';
+      }
       this.insertRequest(
         connectionId,
         { runId, flowId, waitNode: '', waitRound: 0 },
