@@ -19,6 +19,7 @@ import {
   toEngineRequest,
 } from '../../org/components/engine-fields';
 import { createN8nFlow, proposeN8nFlow } from '../n8n-api';
+import { describeNextSteps } from '../n8n-labels';
 import styles from './n8n.module.css';
 
 /** AI drafts a flow; the user reads it, corrects it in words, then creates it turned off. */
@@ -59,12 +60,13 @@ export function N8nFlowAiPanel({
       return;
     }
     setFormError(null);
-    creating.clearOutcome();
     const answer = await drafting.performAction(
       () => proposeN8nFlow(connection.id, parsed.data),
       () => null,
     );
     if (answer !== undefined && isMounted.current) {
+      // Not earlier: a failed question must not bring the create button back.
+      creating.clearOutcome();
       setProposal(answer);
       setCreated(null);
       setFeedback('');
@@ -209,13 +211,13 @@ function DraftSteps({ proposal }: { proposal: N8nFlowProposal }) {
       <ol className={styles.steps} aria-label="Các bước của bản nháp">
         {draft.nodes.map(({ name, type, parameters }) => {
           const needsReview = nodesToReview.includes(name);
-          const nextNames = draft.links.filter(({ from }) => from === name).map(({ to }) => to);
+          const nextSteps = describeNextSteps(draft, name);
           return (
             <li key={name}>
               <details className={styles.step} open={needsReview}>
                 <summary>
                   {name}
-                  {nextNames.length > 0 && ` → ${nextNames.join(', ')}`}
+                  {nextSteps !== '' && ` → ${nextSteps}`}
                   {needsReview && <span className={styles.reviewBadge}>Cần xem kỹ</span>}
                 </summary>
                 <pre>{`${type}\n${JSON.stringify(parameters, null, 2)}`}</pre>

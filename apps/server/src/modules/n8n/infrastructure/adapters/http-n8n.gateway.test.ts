@@ -1,3 +1,4 @@
+import { inspect } from 'node:util';
 /* eslint-disable id-denylist -- `data` is a field name of the n8n API */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AppError } from '../../../../shared/errors/app-error';
@@ -119,6 +120,16 @@ describe('HttpN8nGateway', () => {
   ])('explains a list answered with %i %j', async (status, body, code) => {
     n8n.respondWith('GET', WORKFLOWS, () => ({ status, body }));
     expect((await failureOf(gateway.listFlows(n8n))).code).toBe(code);
+  });
+
+  it('keeps step names out of the error a strange flow causes', async () => {
+    n8n.respondWith('GET', WORKFLOWS, () => ({
+      status: 200,
+      body: { data: [flow('a', { connections: { 'Bước riêng': 5 } })], nextCursor: null },
+    }));
+    const error = await failureOf(gateway.listFlows(n8n));
+    expect(error.code).toBe('N8N_ANSWER_INVALID');
+    expect(inspect(error, { depth: 8 })).not.toContain('Bước riêng');
   });
 
   it('refuses an answer over 5 MB', async () => {

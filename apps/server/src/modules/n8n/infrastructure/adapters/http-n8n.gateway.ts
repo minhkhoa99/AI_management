@@ -204,7 +204,8 @@ function parseAnswer<Output>(schema: z.ZodType<Output>, answer: N8nAnswer): Outp
       answer.text === null
         ? 'n8n trả lời quá dài (trên 5 MB).'
         : 'Câu trả lời không giống của n8n. Kiểm tra URL và phiên bản n8n.',
-      { code: 'N8N_ANSWER_INVALID', cause: parsed.error },
+      // No cause: zod's paths quote step names, and the cause is logged.
+      { code: 'N8N_ANSWER_INVALID' },
     );
   }
   return parsed.data;
