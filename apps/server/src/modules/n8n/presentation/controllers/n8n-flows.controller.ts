@@ -1,0 +1,52 @@
+import { Body, Controller, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
+import {
+  entityIdSchema,
+  type N8nConnectionCheck,
+  n8nFlowIdSchema,
+  type N8nFlowList,
+  type ToggleN8nFlowRequest,
+  toggleN8nFlowRequestSchema,
+} from '@aiteam/contracts';
+import { ZodRequestPipe } from '../../../../shared/validation/zod-request.pipe';
+import {
+  CheckN8nConnectionUseCase,
+  ListN8nFlowsUseCase,
+  ToggleN8nFlowUseCase,
+} from '../../application/use-cases/n8n-flows.use-cases';
+
+const connectionIdPipe = new ZodRequestPipe(entityIdSchema, 'Mã kết nối');
+
+/** Everything here calls the user's n8n server. */
+@Controller('api/n8n/connections/:connectionId')
+export class N8nFlowsController {
+  constructor(
+    private readonly checkN8nConnectionUseCase: CheckN8nConnectionUseCase,
+    private readonly listN8nFlowsUseCase: ListN8nFlowsUseCase,
+    private readonly toggleN8nFlowUseCase: ToggleN8nFlowUseCase,
+  ) {}
+
+  @Post('checks')
+  @HttpCode(200)
+  checkN8nConnection(
+    @Param('connectionId', connectionIdPipe) connectionId: string,
+  ): Promise<N8nConnectionCheck> {
+    return this.checkN8nConnectionUseCase.checkN8nConnection(connectionId);
+  }
+
+  @Get('flows')
+  listN8nFlows(
+    @Param('connectionId', connectionIdPipe) connectionId: string,
+  ): Promise<N8nFlowList> {
+    return this.listN8nFlowsUseCase.listN8nFlows(connectionId);
+  }
+
+  @Patch('flows/:flowId/active')
+  @HttpCode(204)
+  toggleN8nFlow(
+    @Param('connectionId', connectionIdPipe) connectionId: string,
+    @Param('flowId', new ZodRequestPipe(n8nFlowIdSchema, 'Mã luồng')) flowId: string,
+    @Body(new ZodRequestPipe(toggleN8nFlowRequestSchema)) request: ToggleN8nFlowRequest,
+  ): Promise<void> {
+    return this.toggleN8nFlowUseCase.toggleN8nFlow(connectionId, flowId, request.active);
+  }
+}

@@ -1,25 +1,37 @@
 import { Module } from '@nestjs/common';
 import { ProvidersModule } from '../providers/providers.module';
+import { N8N_GATEWAY } from './application/ports/n8n-gateway.port';
 import {
   CreateN8nConnectionUseCase,
   DeleteN8nConnectionUseCase,
   ListN8nConnectionsUseCase,
   UpdateN8nConnectionUseCase,
 } from './application/use-cases/manage-n8n-connection.use-cases';
+import {
+  CheckN8nConnectionUseCase,
+  ListN8nFlowsUseCase,
+  ToggleN8nFlowUseCase,
+} from './application/use-cases/n8n-flows.use-cases';
 import { N8N_CONNECTION_REPOSITORY } from './domain/repositories/n8n-connection.repository';
+import { HttpN8nGateway } from './infrastructure/adapters/http-n8n.gateway';
 import { SqliteN8nConnectionRepository } from './infrastructure/persistence/sqlite-n8n-connection.repository';
 import { N8nConnectionsController } from './presentation/controllers/n8n-connections.controller';
+import { N8nFlowsController } from './presentation/controllers/n8n-flows.controller';
 
 /** The user's n8n servers: their flows, and flows drafted by AI. aiteam only calls out to them. */
 @Module({
   imports: [ProvidersModule],
-  controllers: [N8nConnectionsController],
+  controllers: [N8nConnectionsController, N8nFlowsController],
   providers: [
     { provide: N8N_CONNECTION_REPOSITORY, useClass: SqliteN8nConnectionRepository },
+    { provide: N8N_GATEWAY, useClass: HttpN8nGateway },
     ListN8nConnectionsUseCase,
     CreateN8nConnectionUseCase,
     UpdateN8nConnectionUseCase,
     DeleteN8nConnectionUseCase,
+    CheckN8nConnectionUseCase,
+    ListN8nFlowsUseCase,
+    ToggleN8nFlowUseCase,
   ],
 })
 export class N8nModule {}
