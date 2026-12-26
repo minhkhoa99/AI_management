@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { N8nConnectionCheck, N8nFlowList } from '@aiteam/contracts';
+import type { N8nConnectionCheck, N8nFlowList, N8nFlowPermission } from '@aiteam/contracts';
 import { AppError } from '../../../../shared/errors/app-error';
 import {
   SECRET_VAULT,
@@ -59,6 +59,7 @@ export class ListN8nFlowsUseCase {
       this.gateway.listFlows(credentials),
       this.readLatestRuns(credentials),
     ]);
+    const allowedFlowIds = new Set(this.connectionRepository.listAllowedFlowIds(connectionId));
     const runsByFlow = new Map(runs.map((latestRun) => [latestRun.flowId, latestRun]));
     return {
       flows: flows.map((flow) => {
@@ -70,6 +71,7 @@ export class ListN8nFlowsUseCase {
               ? null
               : { status: latestRun.status, startedAt: latestRun.startedAt },
           editorUrl: buildFlowEditorUrl(credentials.baseUrl, flow.id),
+          handover: allowedFlowIds.has(flow.id),
         };
       }),
       truncated,
@@ -107,5 +109,36 @@ export class ToggleN8nFlowUseCase {
       flowId,
       active,
     );
+  }
+}
+
+@Injectable()
+export class AllowFlowHandoverUseCase {
+  constructor(
+    @Inject(N8N_CONNECTION_REPOSITORY)
+    private readonly connectionRepository: N8nConnectionRepository,
+    @Inject(SECRET_VAULT) private readonly secretVault: SecretVault,
+    @Inject(N8N_GATEWAY) private readonly gateway: N8nGateway,
+  ) {}
+
+  /** Not allowed any more: nothing new is taken, and what was taken still gets its result. */
+  async allowFlowHandover(
+    connectionId: string,
+    flowId: string,
+    allowed: boolean,
+  ): Promise<N8nFlowPermission> {
+    const connection = requireN8nConnection(this.connectionRepository, connectionId);
+    if (!allowed) {
+      this.connectionRepository.forbidFlow(connectionId, flowId);
+      return { waitingRunCount: 0 };
+    }
+    // Asked first: the key may not allow reading runs, and then nothing would ever be received.
+    const waitingRuns = await this.gateway.listWaitingRuns(
+      revealN8nCredentials(connection, this.secretVault),
+      flowId,
+    );
+    requireN8nConnection(this.connectionRepository, connectionId);
+    this.connectionRepository.allowFlow(connectionId, flowId);
+    return { waitingRunCount: waitingRuns.length };
   }
 }

@@ -11,6 +11,7 @@ import {
   UpdateN8nConnectionUseCase,
 } from './application/use-cases/manage-n8n-connection.use-cases';
 import {
+  AllowFlowHandoverUseCase,
   CheckN8nConnectionUseCase,
   ListN8nFlowsUseCase,
   ToggleN8nFlowUseCase,
@@ -66,6 +67,7 @@ import { N8nStepsController } from './presentation/controllers/n8n-steps.control
     CheckN8nConnectionUseCase,
     ListN8nFlowsUseCase,
     ToggleN8nFlowUseCase,
+    AllowFlowHandoverUseCase,
     ProposeN8nFlowUseCase,
     CreateN8nFlowUseCase,
     ReceiveHandoversUseCase,

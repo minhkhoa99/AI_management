@@ -22,6 +22,7 @@ const CATALOG_URL = new URL(
   '../apps/server/src/modules/n8n/domain/n8n-node-catalog.ts',
   import.meta.url,
 );
+const HANDOVER_NODES_URL = new URL('./handover-nodes.ts', CATALOG_URL);
 const { N8N_URL, N8N_API_KEY } = process.env;
 if (!N8N_URL || !N8N_API_KEY) {
   console.error('Set N8N_URL and N8N_API_KEY.');
@@ -80,20 +81,31 @@ const flowMissingCredential = {
 
 const createdIds = [];
 
+async function importTypeScript(url) {
+  const { code } = await transform(readFileSync(url, 'utf8'), { loader: 'ts', format: 'esm' });
+  return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+}
+
 /** Turns on "schedule → step" for every catalog entry; returns how many n8n refused. */
 async function checkCatalog() {
-  const catalogSource = readFileSync(CATALOG_URL, 'utf8');
-  const { code } = await transform(catalogSource, { loader: 'ts', format: 'esm' });
-  const { N8N_NODE_CATALOG } = await import(
-    `data:text/javascript;base64,${Buffer.from(code).toString('base64')}`
-  );
+  const { N8N_NODE_CATALOG } = await importTypeScript(CATALOG_URL);
+  const { buildHandoverNodes } = await importTypeScript(HANDOVER_NODES_URL);
+  const handover = buildHandoverNodes({ stepId: 'mau', stepName: 'Thử' }).map((node) => ({
+    type: node.type,
+    typeVersion: node.typeVersion,
+    isTrigger: false,
+    exampleParameters: node.parameters,
+  }));
   const start = {
     ...schedule,
     name: 'Bắt đầu',
     parameters: { rule: { interval: [{ field: 'days' }] } },
   };
   let refusedCount = 0;
-  for (const { type, typeVersion, isTrigger, exampleParameters } of N8N_NODE_CATALOG) {
+  for (const { type, typeVersion, isTrigger, exampleParameters } of [
+    ...N8N_NODE_CATALOG,
+    ...handover,
+  ]) {
     const tried = {
       id: 'n2',
       name: 'Thử',

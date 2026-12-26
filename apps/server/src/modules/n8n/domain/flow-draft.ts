@@ -1,20 +1,44 @@
 import { randomUUID } from 'node:crypto';
-import type { N8nFlowDraft, N8nFlowProposal } from '@aiteam/contracts';
+import {
+  AITEAM_STEP_TYPE,
+  aiteamStepParametersSchema,
+  type N8nDraftNode,
+  type N8nFlowDraft,
+  type N8nFlowProposal,
+} from '@aiteam/contracts';
+import { buildHandoverNodes } from './handover-nodes';
 import type { N8nFlowDefinition } from './n8n-flow';
-import { type CatalogNode, N8N_NODE_CATALOG } from './n8n-node-catalog';
+import { AITEAM_STEP, type CatalogNode, N8N_NODE_CATALOG } from './n8n-node-catalog';
 
-const catalogByType = new Map(N8N_NODE_CATALOG.map((known) => [known.type, known]));
+const catalogByType = new Map(
+  [...N8N_NODE_CATALOG, AITEAM_STEP].map((known) => [known.type, known]),
+);
 const COLUMN_WIDTH = 240;
 const ROW_HEIGHT = 160;
+
+export interface DraftStepRules {
+  savedStepIds: ReadonlySet<string>;
+  /** While drafting; on n8n every step must be one of aiteam's. */
+  allowsNewSteps: boolean;
+}
+const NO_STEPS: DraftStepRules = { savedStepIds: new Set(), allowsNewSteps: false };
+
+/** The node that waits keeps the step's name, so expressions of later steps find the result. */
+const nameHandingNode = (stepName: string) => `Giao: ${stepName}`;
 
 /**
  * Why a draft cannot be created; empty when it can. Written for both the user and the AI that is
  * asked to correct it. n8n itself accepts nearly anything until a flow is turned on.
  */
-export function findDraftProblems(draft: N8nFlowDraft): string[] {
+export function findDraftProblems(
+  draft: N8nFlowDraft,
+  { savedStepIds, allowsNewSteps }: DraftStepRules = NO_STEPS,
+): string[] {
   const problems: string[] = [];
   const knownByName = new Map<string, CatalogNode>();
-  for (const { name, type, typeVersion } of draft.nodes) {
+  const names = new Set(draft.nodes.map(({ name }) => name));
+  for (const node of draft.nodes) {
+    const { name, type, typeVersion } = node;
     if (knownByName.has(name)) problems.push(`Tên bước bị trùng: "${name}".`);
     // n8n keys its links by name.
     if (name in {}) problems.push(`Tên bước không dùng được: "${name}".`);
@@ -29,6 +53,23 @@ export function findDraftProblems(draft: N8nFlowDraft): string[] {
       );
     }
     knownByName.set(name, known);
+    if (type !== AITEAM_STEP_TYPE) continue;
+    if (names.has(nameHandingNode(name))) {
+      problems.push(`Tên bước bị trùng: "${nameHandingNode(name)}".`);
+    }
+    const parameters = aiteamStepParametersSchema.safeParse(node.parameters);
+    if (!parameters.success) {
+      const [issue] = parameters.error.issues;
+      problems.push(
+        `Bước "${name}" có parameters sai ở ${issue?.path.join('.') ?? ''}: ${issue?.message ?? ''}.`,
+      );
+    } else if (typeof parameters.data.step === 'string') {
+      if (!savedStepIds.has(parameters.data.step)) {
+        problems.push(`Bước "${name}" trỏ tới bước việc không có trong aiteam.`);
+      }
+    } else if (!allowsNewSteps) {
+      problems.push(`Bước "${name}" là bước việc mới: lưu nó trong aiteam trước.`);
+    }
   }
   // The checks below would only repeat what an unknown step already causes.
   if (problems.length > 0) return problems;
@@ -65,6 +106,10 @@ export function describeDraft(draft: N8nFlowDraft): N8nFlowProposal {
     nodesToReview: draft.nodes
       .filter(({ type }) => catalogByType.get(type)?.needsReview === true)
       .map(({ name }) => name),
+    newSteps: draft.nodes.flatMap((node) => {
+      const step = readAiteamStep(node)?.step;
+      return step === undefined || typeof step === 'string' ? [] : [{ nodeName: node.name, step }];
+    }),
     credentialsNeeded: draft.nodes.flatMap(({ name, type }) => {
       const label = catalogByType.get(type)?.credentialLabel ?? null;
       return label === null ? [] : [{ nodeName: name, label }];
@@ -73,7 +118,8 @@ export function describeDraft(draft: N8nFlowDraft): N8nFlowProposal {
 }
 
 /** The draft in n8n's format, laid out left to right. Only for a draft without problems. */
-export function toN8nFlow(draft: N8nFlowDraft, timeZone: string): N8nFlowDefinition {
+export function toN8nFlow(shortDraft: N8nFlowDraft, timeZone: string): N8nFlowDefinition {
+  const draft = expandAiteamSteps(shortDraft);
   const depths = measureDepths(draft);
   const rowsUsed = new Map<number, number>();
   const nodes = draft.nodes.map(({ name, type, typeVersion, parameters }) => {
@@ -105,6 +151,47 @@ export function toN8nFlow(draft: N8nFlowDraft, timeZone: string): N8nFlowDefinit
     nodes,
     connections: Object.fromEntries([...outputsByName].map(([name, main]) => [name, { main }])),
     settings: { executionOrder: 'v1', timezone: timeZone },
+  };
+}
+
+/** undefined: another kind of step, or one with wrong parameters. */
+function readAiteamStep({ type, parameters }: N8nDraftNode) {
+  return type === AITEAM_STEP_TYPE
+    ? aiteamStepParametersSchema.safeParse(parameters).data
+    : undefined;
+}
+
+/** Each step of aiteam becomes the node that hands over and the one that waits. */
+function expandAiteamSteps(draft: N8nFlowDraft): N8nFlowDraft {
+  const expanded = new Set<string>();
+  const nodes = draft.nodes.flatMap((node) => {
+    const parameters = readAiteamStep(node);
+    if (parameters === undefined || typeof parameters.step !== 'string') return [node];
+    expanded.add(node.name);
+    const [give, wait] = buildHandoverNodes({
+      stepId: parameters.step,
+      stepName: node.name,
+      inputExpression: parameters.input,
+    });
+    return [
+      { ...give, name: nameHandingNode(node.name) },
+      { ...wait, name: node.name },
+    ];
+  });
+  return {
+    ...draft,
+    nodes,
+    links: [
+      ...draft.links.map((link) =>
+        expanded.has(link.to) ? { ...link, to: nameHandingNode(link.to) } : link,
+      ),
+      ...[...expanded].map((name) => ({
+        from: nameHandingNode(name),
+        output: 0,
+        to: name,
+        input: 0,
+      })),
+    ],
   };
 }
 

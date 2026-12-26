@@ -10,6 +10,10 @@ import {
   N8N_CONNECTION_REPOSITORY,
   type N8nConnectionRepository,
 } from '../../domain/repositories/n8n-connection.repository';
+import {
+  N8N_STEP_REPOSITORY,
+  type N8nStepRepository,
+} from '../../domain/repositories/n8n-step.repository';
 import { N8N_GATEWAY, type N8nGateway } from '../ports/n8n-gateway.port';
 import {
   buildFlowEditorUrl,
@@ -22,6 +26,7 @@ export class CreateN8nFlowUseCase {
   constructor(
     @Inject(N8N_CONNECTION_REPOSITORY)
     private readonly connectionRepository: N8nConnectionRepository,
+    @Inject(N8N_STEP_REPOSITORY) private readonly stepRepository: N8nStepRepository,
     @Inject(SECRET_VAULT) private readonly secretVault: SecretVault,
     @Inject(N8N_GATEWAY) private readonly gateway: N8nGateway,
   ) {}
@@ -29,7 +34,10 @@ export class CreateN8nFlowUseCase {
   /** The flow is created turned off: only the user turns it on. */
   async createN8nFlow(connectionId: string, draft: N8nFlowDraft): Promise<CreatedN8nFlow> {
     const connection = requireN8nConnection(this.connectionRepository, connectionId);
-    const problems = findDraftProblems(draft);
+    const problems = findDraftProblems(draft, {
+      savedStepIds: new Set(this.stepRepository.listSteps().map(({ id }) => id)),
+      allowsNewSteps: false,
+    });
     if (problems.length > 0) {
       throw new ValidationError(problems.join(' '), {
         code: 'N8N_DRAFT_INVALID',

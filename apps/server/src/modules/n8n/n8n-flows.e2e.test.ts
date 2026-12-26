@@ -62,6 +62,7 @@ describe('n8n flows', () => {
             stepNames: ['Giờ'],
             lastRun: { status: 'waiting', startedAt: '2026-12-26' },
             editorUrl: `${n8n.baseUrl}/workflow/abc`,
+            handover: false,
           },
         ],
         truncated: false,
@@ -169,6 +170,7 @@ describe('n8n flows', () => {
       expect(n8nFlowProposalSchema.parse(proposed.body)).toEqual({
         draft,
         nodesToReview: [],
+        newSteps: [],
         credentialsNeeded: [{ nodeName: 'Gửi', label: 'Telegram' }],
       });
       expect(engine.requests).toHaveLength(1);

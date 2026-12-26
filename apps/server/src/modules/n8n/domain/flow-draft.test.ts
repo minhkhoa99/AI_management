@@ -75,11 +75,70 @@ describe('findDraftProblems', () => {
   });
 });
 
+describe('steps of aiteam', () => {
+  const aiteamStep = (name: string, step: unknown) => ({
+    name,
+    type: 'aiteam.step',
+    typeVersion: 1,
+    parameters: { step, input: '={{ $json.text }}' },
+  });
+  const newStep = { name: 'Phân loại', instructions: 'Chọn nhóm.', result: { kind: 'text' } };
+  const withStep = (step: unknown) =>
+    draft(
+      [start, aiteamStep('Phân loại', step), node('Gửi', 'telegram')],
+      [link('Giờ', 'Phân loại'), link('Phân loại', 'Gửi')],
+    );
+  const savedStepIds = new Set(['s-1']);
+
+  it('must be saved before the flow is created', () => {
+    const rules = { savedStepIds, allowsNewSteps: false };
+    expect(findDraftProblems(withStep('s-1'), rules)).toEqual([]);
+    expect(findDraftProblems(withStep('s-2'), rules).join()).toContain('không có trong aiteam');
+    expect(findDraftProblems(withStep(newStep), rules).join()).toContain('lưu nó');
+    expect(findDraftProblems(withStep({ name: 'x' }), rules).join()).toContain('parameters');
+  });
+
+  it('may be new while drafting, and are listed for the user to save', () => {
+    const drafted = withStep(newStep);
+    expect(findDraftProblems(drafted, { savedStepIds, allowsNewSteps: true })).toEqual([]);
+    expect(describeDraft(drafted).newSteps).toEqual([{ nodeName: 'Phân loại', step: newStep }]);
+    expect(describeDraft(withStep('s-1')).newSteps).toEqual([]);
+  });
+
+  it('refuses a name one of its two nodes needs', () => {
+    const clash = draft(
+      [start, aiteamStep('A', 's-1'), node('Giao: A', 'set')],
+      [link('Giờ', 'A'), link('A', 'Giao: A')],
+    );
+    expect(findDraftProblems(clash, { savedStepIds, allowsNewSteps: false }).join()).toContain(
+      'trùng',
+    );
+  });
+
+  it('become two connected nodes; the one with the result keeps the name', () => {
+    const { nodes, connections } = toN8nFlow(withStep('s-1'), 'UTC');
+    expect(nodes).toMatchObject([
+      { name: 'Giờ', position: [0, 0] },
+      { name: 'Giao: Phân loại', type: 'n8n-nodes-base.set', position: [240, 0] },
+      { name: 'Phân loại', type: 'n8n-nodes-base.wait', position: [480, 0] },
+      { name: 'Gửi', position: [720, 0] },
+    ]);
+    expect(JSON.stringify(nodes)).toContain('={{ $json.text }}');
+    const to = (name: string) => ({ main: [[{ node: name, type: 'main', index: 0 }]] });
+    expect(connections).toEqual({
+      Giờ: to('Giao: Phân loại'),
+      'Giao: Phân loại': to('Phân loại'),
+      'Phân loại': to('Gửi'),
+    });
+  });
+});
+
 describe('describeDraft', () => {
   it('names what to check and which accounts are missing', () => {
     expect(describeDraft(branching)).toEqual({
       draft: branching,
       nodesToReview: ['Sai'],
+      newSteps: [],
       credentialsNeeded: [{ nodeName: 'Đúng', label: 'Telegram' }],
     });
   });

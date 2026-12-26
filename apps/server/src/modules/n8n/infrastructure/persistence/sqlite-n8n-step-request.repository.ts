@@ -68,6 +68,7 @@ export class SqliteN8nStepRequestRepository implements N8nStepRequestRepository 
   private readonly updateStatement: StatementSync;
   private readonly selectByIdStatement: StatementSync;
   private readonly openOfRunStatement: StatementSync;
+  private readonly openOfConnectionStatement: StatementSync;
   private readonly openOfStepStatement: StatementSync;
   private readonly inWorkStatement: StatementSync;
   private readonly oldestReceivedStatement: StatementSync;
@@ -96,6 +97,9 @@ export class SqliteN8nStepRequestRepository implements N8nStepRequestRepository 
     );
     this.openOfRunStatement = database.prepare(
       `SELECT 1 FROM n8n_step_requests WHERE connection_id = ? AND execution_id = ? AND ${OPEN} LIMIT 1`,
+    );
+    this.openOfConnectionStatement = database.prepare(
+      `SELECT 1 FROM n8n_step_requests WHERE connection_id = ? AND ${OPEN} LIMIT 1`,
     );
     this.openOfStepStatement = database.prepare(
       `SELECT 1 FROM n8n_step_requests WHERE step_id = ? AND ${OPEN} LIMIT 1`,
@@ -174,6 +178,10 @@ export class SqliteN8nStepRequestRepository implements N8nStepRequestRepository 
 
   hasOpenRequestOfRun(connectionId: string, executionId: string): boolean {
     return this.openOfRunStatement.get(connectionId, executionId) !== undefined;
+  }
+
+  hasOpenRequestOfConnection(connectionId: string): boolean {
+    return this.openOfConnectionStatement.get(connectionId) !== undefined;
   }
 
   hasOpenRequestOfStep(stepId: string): boolean {

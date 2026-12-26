@@ -10,4 +10,8 @@ export interface N8nConnectionRepository {
   deleteN8nConnection(connectionId: string): void;
   /** Flows the user lets hand over work. */
   listAllowedFlowIds(connectionId: string): string[];
+  allowFlow(connectionId: string, flowId: string): void;
+  forbidFlow(connectionId: string, flowId: string): void;
+  /** Another server may use the same flow ids. */
+  forbidAllFlows(connectionId: string): void;
 }

@@ -9,6 +9,7 @@ export interface N8nStepRequestRepository {
   updateRequest(request: N8nStepRequest): void;
   /** Open: neither returned nor abandoned. */
   hasOpenRequestOfRun(connectionId: string, executionId: string): boolean;
+  hasOpenRequestOfConnection(connectionId: string): boolean;
   hasOpenRequestOfStep(stepId: string): boolean;
   hasRequestInWork(stepId: string): boolean;
   /** The next one of the step in line, even when it must still wait. */

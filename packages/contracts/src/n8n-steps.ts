@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { type AgentProvider, taskReviewPolicySchema } from './enumerations';
 import { n8nFlowIdSchema } from './n8n';
+import { N8N_STEP_LIMITS, suggestedN8nStepSchema } from './n8n-suggested-step';
 import { entityIdSchema, memberEngineShape } from './organization';
 import { createTaskRequestSchema } from './tasks';
 
@@ -24,48 +25,8 @@ export const N8N_REQUEST_STATUSES = [
 export const n8nRequestStatusSchema = z.enum(N8N_REQUEST_STATUSES);
 export type N8nRequestStatus = z.infer<typeof n8nRequestStatusSchema>;
 
-export const N8N_STEP_LIMITS = {
-  inputBytes: 51_200,
-  resultBytes: 1_048_576,
-  dailyDefault: 20,
-  dailyMax: 200,
-  instructions: 8000,
-  resultFields: 20,
-} as const;
 /** Requests listed with each flow, newest first. */
 export const N8N_LISTED_REQUESTS = 10;
-
-export const N8N_RESULT_FIELD_TYPES = ['text', 'number', 'boolean', 'list'] as const;
-export const n8nResultFieldSchema = z
-  .object({
-    name: z
-      .string()
-      .regex(/^[a-z][a-z0-9_]{0,39}$/i, 'Tên trường chỉ gồm chữ không dấu, số và _')
-      .refine((name) => !(name in {}), 'Tên trường này không dùng được'),
-    type: z.enum(N8N_RESULT_FIELD_TYPES),
-    required: z.boolean(),
-    description: z.string().trim().max(300),
-  })
-  .strict();
-export type N8nResultField = z.infer<typeof n8nResultFieldSchema>;
-
-export const n8nResultFormatSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('text') }).strict(),
-  z
-    .object({
-      kind: z.literal('json'),
-      fields: z
-        .array(n8nResultFieldSchema)
-        .min(1, 'Thêm ít nhất một trường')
-        .max(N8N_STEP_LIMITS.resultFields)
-        .refine(
-          (fields) => new Set(fields.map(({ name }) => name)).size === fields.length,
-          'Tên trường bị trùng',
-        ),
-    })
-    .strict(),
-]);
-export type N8nResultFormat = z.infer<typeof n8nResultFormatSchema>;
 
 /**
  * Engines proven to have no tool at all when asked for none. The others can still read files, and
@@ -92,14 +53,7 @@ export type N8nStepRunner = z.infer<typeof n8nStepRunnerSchema>;
 
 export const saveN8nStepRequestSchema = z
   .object({
-    name: z
-      .string()
-      .trim()
-      .min(1, 'Nhập tên bước')
-      .max(60)
-      .regex(/^[^<>]+$/, 'Tên bước không được chứa < hoặc >'),
-    instructions: z.string().trim().min(1, 'Nhập yêu cầu').max(N8N_STEP_LIMITS.instructions),
-    result: n8nResultFormatSchema,
+    ...suggestedN8nStepSchema.shape,
     reviewPolicy: taskReviewPolicySchema,
     dailyLimit: z
       .number()
@@ -175,6 +129,10 @@ export const decideN8nStepRequestSchema = z
     path: ['note'],
   });
 export type DecideN8nStepRequest = z.infer<typeof decideN8nStepRequestSchema>;
+
+/** Runs that already waited when the flow was allowed: aiteam works on them now. */
+export const n8nFlowPermissionSchema = z.object({ waitingRunCount: z.number().int() });
+export type N8nFlowPermission = z.infer<typeof n8nFlowPermissionSchema>;
 
 export const toggleN8nFlowPermissionRequestSchema = z.object({ allowed: z.boolean() }).strict();
 export type ToggleN8nFlowPermissionRequest = z.infer<typeof toggleN8nFlowPermissionRequestSchema>;

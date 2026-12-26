@@ -12,6 +12,10 @@ import {
   N8N_CONNECTION_REPOSITORY,
   type N8nConnectionRepository,
 } from '../../domain/repositories/n8n-connection.repository';
+import {
+  N8N_STEP_REPOSITORY,
+  type N8nStepRepository,
+} from '../../domain/repositories/n8n-step.repository';
 import { requireN8nConnection } from './n8n-connection-lookup';
 
 const PROPOSAL_INVALID = 'AI_PROPOSAL_INVALID';
@@ -27,6 +31,7 @@ export class ProposeN8nFlowUseCase {
   constructor(
     @Inject(N8N_CONNECTION_REPOSITORY)
     private readonly connectionRepository: N8nConnectionRepository,
+    @Inject(N8N_STEP_REPOSITORY) private readonly stepRepository: N8nStepRepository,
     @Inject(ONE_SHOT_AGENT_RUNNER) private readonly agentRunner: OneShotAgentRunner,
     @Inject(APP_LOGGER) private readonly logger: AppLogger,
   ) {}
@@ -67,6 +72,7 @@ export class ProposeN8nFlowUseCase {
     { goal, revision, provider, connectionId: apiConnectionId, model }: ProposeN8nFlowRequest,
     problems: readonly string[],
   ): Promise<{ draft: N8nFlowDraft; problems: [] } | { draft: null; problems: string[] }> {
+    const savedSteps = this.stepRepository.listSteps();
     const answer = await this.agentRunner.askAgentOnce({
       snapshot: {
         agentId: 'n8n-flow-proposal',
@@ -76,12 +82,15 @@ export class ProposeN8nFlowUseCase {
         accessLevel: 'read_only',
         networkAccess: false,
       },
-      prompt: buildFlowProposalPrompt({ goal, revision, problems }),
+      prompt: buildFlowProposalPrompt({ goal, revision, savedSteps, problems }),
       runKey: `n8n-flow:${connectionId}`,
     });
     try {
       const draft = readFlowProposal(answer);
-      const found = findDraftProblems(draft);
+      const found = findDraftProblems(draft, {
+        savedStepIds: new Set(savedSteps.map(({ id }) => id)),
+        allowsNewSteps: true,
+      });
       return found.length === 0 ? { draft, problems: [] } : { draft: null, problems: found };
     } catch (error) {
       if (error instanceof AppError && error.code === PROPOSAL_INVALID) {

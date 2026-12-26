@@ -291,3 +291,27 @@ export const N8N_NODE_CATALOG: readonly CatalogNode[] = [
     { credentialLabel: 'Notion' },
   ),
 ];
+
+/** Not a node of n8n: buildHandoverNodes writes it as two that are. */
+export const AITEAM_STEP: CatalogNode = {
+  type: 'aiteam.step',
+  typeVersion: 1,
+  label: 'Giao cho aiteam',
+  purpose:
+    "Phòng ban hoặc AI của người dùng làm phần cần suy nghĩ: phân loại, viết, tóm tắt, dịch. step: id của bước có sẵn, hoặc mô tả bước mới; input: biểu thức chọn dữ liệu cần giao. Mỗi lượt chỉ nhận MỘT mục: nhiều mục thì Lặp với batchSize 1, hoặc Gom thành một mục trước. Bước sau đọc kết quả ở $json.body: ok (true/false), text (chữ), data (các trường); các trường của mục trước đó phải lấy lại bằng $('Tên bước').item.json.",
+  isTrigger: false,
+  outputs: 1,
+  needsReview: false,
+  credentialLabel: null,
+  exampleParameters: {
+    step: {
+      name: 'Phân loại email',
+      instructions: 'Đọc email và chọn đúng một nhóm: hỏi giá, khiếu nại, khác.',
+      result: {
+        kind: 'json',
+        fields: [{ name: 'nhom', type: 'text', required: true, description: 'Tên nhóm' }],
+      },
+    },
+    input: '={{ $json.text }}',
+  },
+};

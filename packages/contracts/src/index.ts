@@ -15,5 +15,6 @@ export * from './engine-quota-display';
 export * from './knowledge';
 export * from './automation';
 export * from './delivery';
+export * from './n8n-suggested-step';
 export * from './n8n';
 export * from './n8n-steps';

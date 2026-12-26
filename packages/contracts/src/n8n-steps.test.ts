@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  decideN8nStepRequestSchema,
-  n8nResultFormatSchema,
-  saveN8nStepRequestSchema,
-} from './n8n-steps';
+import { decideN8nStepRequestSchema, saveN8nStepRequestSchema } from './n8n-steps';
+import { n8nResultFormatSchema } from './n8n-suggested-step';
 
 const step = (changes: object) => ({
   name: 'Phân loại',
