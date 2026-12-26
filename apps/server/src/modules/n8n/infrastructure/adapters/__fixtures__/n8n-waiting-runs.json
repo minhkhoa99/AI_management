@@ -1,0 +1,822 @@
+{
+  "oneItem": {
+    "status": 200,
+    "body": {
+      "id": "3",
+      "workflowId": "nagWIZJWgVvz4fJm",
+      "status": "waiting",
+      "stoppedAt": "2026-12-26T09:36:02.100Z",
+      "data": {
+        "resultData": {
+          "lastNodeExecuted": "Chờ",
+          "runData": {
+            "Gọi": [
+              {
+                "source": [],
+                "executionStatus": "success",
+                "data": {
+                  "main": [
+                    [
+                      {
+                        "json": {
+                          "headers": {
+                            "host": "localhost:5679",
+                            "connection": "keep-alive",
+                            "accept": "*/*",
+                            "accept-language": "*",
+                            "sec-fetch-mode": "cors",
+                            "user-agent": "node",
+                            "accept-encoding": "gzip, deflate"
+                          },
+                          "params": {},
+                          "query": {},
+                          "body": {},
+                          "webhookUrl": "http://localhost:5679/webhook/ghi-oneItem-1798277761429",
+                          "executionMode": "production"
+                        },
+                        "pairedItem": {
+                          "item": 0
+                        }
+                      }
+                    ]
+                  ]
+                }
+              }
+            ],
+            "Giao": [
+              {
+                "source": [
+                  {
+                    "previousNode": "Gọi",
+                    "previousNodeOutput": 0,
+                    "previousNodeRun": 0
+                  }
+                ],
+                "executionStatus": "success",
+                "data": {
+                  "main": [
+                    [
+                      {
+                        "json": {
+                          "aiteam": {
+                            "version": 1,
+                            "stepId": "buoc"
+                          },
+                          "input": null,
+                          "resumeUrl": "http://localhost:5679/webhook-waiting/3?signature=mau"
+                        },
+                        "pairedItem": {
+                          "item": 0
+                        }
+                      }
+                    ]
+                  ]
+                }
+              }
+            ],
+            "Chờ": [
+              {
+                "source": [
+                  {
+                    "previousNode": "Giao",
+                    "previousNodeOutput": 0,
+                    "previousNodeRun": 0
+                  }
+                ],
+                "executionStatus": "waiting",
+                "data": {
+                  "main": [
+                    [
+                      {
+                        "json": {
+                          "aiteam": {
+                            "version": 1,
+                            "stepId": "buoc"
+                          },
+                          "input": null,
+                          "resumeUrl": "http://localhost:5679/webhook-waiting/3?signature=mau"
+                        },
+                        "pairedItem": {
+                          "item": 0
+                        }
+                      }
+                    ]
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "secondRound": {
+    "status": 200,
+    "body": {
+      "id": "4",
+      "workflowId": "pe2RjQrxeQFWhpoV",
+      "status": "waiting",
+      "stoppedAt": "2026-12-26T09:36:03.140Z",
+      "data": {
+        "resultData": {
+          "lastNodeExecuted": "Chờ",
+          "runData": {
+            "Gọi": [
+              {
+                "source": [],
+                "executionStatus": "success",
+                "data": {
+                  "main": [
+                    [
+                      {
+                        "json": {
+                          "headers": {
+                            "host": "localhost:5679",
+                            "connection": "keep-alive",
+                            "accept": "*/*",
+                            "accept-language": "*",
+                            "sec-fetch-mode": "cors",
+                            "user-agent": "node",
+                            "accept-encoding": "gzip, deflate"
+                          },
+                          "params": {},
+                          "query": {},
+                          "body": {},
+                          "webhookUrl": "http://localhost:5679/webhook/ghi-secondRound-1798277762195",
+                          "executionMode": "production"
+                        },
+                        "pairedItem": {
+                          "item": 0
+                        }
+                      }
+                    ]
+                  ]
+                }
+              }
+            ],
+            "Hai mục": [
+              {
+                "source": [
+                  {
+                    "previousNode": "Gọi",
+                    "previousNodeOutput": 0,
+                    "previousNodeRun": 0
+                  }
+                ],
+                "executionStatus": "success",
+                "data": {
+                  "main": [
+                    [
+                      {
+                        "json": {
+                          "v": 1
+                        },
+                        "pairedItem": {
+                          "item": 0
+                        }
+                      },
+                      {
+                        "json": {
+                          "v": 2
+                        },
+                        "pairedItem": {
+                          "item": 0
+                        }
+                      }
+                    ]
+                  ]
+                }
+              }
+            ],
+            "Lặp": [
+              {
+                "source": [
+                  {
+                    "previousNode": "Hai mục",
+                    "previousNodeOutput": 0,
+                    "previousNodeRun": 0
+                  }
+                ],
+                "executionStatus": "success",
+                "data": {
+                  "main": [
+                    [],
+                    [
+                      {
+                        "json": {
+                          "v": 1
+                        },
+                        "pairedItem": {
+                          "item": 0
+                        }
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "source": [
+                  {
+                    "previousNode": "Chờ",
+                    "previousNodeOutput": 0,
+                    "previousNodeRun": 0
+                  }
+                ],
+                "executionStatus": "success",
+                "data": {
+                  "main": [
+                    [],
+                    [
+                      {
+                        "json": {
+                          "v": 2
+                        },
+                        "pairedItem": {
+                          "item": 1,
+                          "sourceOverwrite": {
+                            "previousNode": "Hai mục",
+                            "previousNodeOutput": 0,
+                            "previousNodeRun": 0
+                          }
+                        }
+                      }
+                    ]
+                  ]
+                }
+              }
+            ],
+            "Giao": [
+              {
+                "source": [
+                  {
+                    "previousNode": "Lặp",
+                    "previousNodeOutput": 1,
+                    "previousNodeRun": 0
+                  }
+                ],
+                "executionStatus": "success",
+                "data": {
+                  "main": [
+                    [
+                      {
+                        "json": {
+                          "aiteam": {
+                            "version": 1,
+                            "stepId": "buoc"
+                          },
+                          "input": 1,
+                          "resumeUrl": "http://localhost:5679/webhook-waiting/4?signature=mau"
+                        },
+                        "pairedItem": {
+                          "item": 0
+                        }
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "source": [
+                  {
+                    "previousNode": "Lặp",
+                    "previousNodeOutput": 1,
+                    "previousNodeRun": 1
+                  }
+                ],
+                "executionStatus": "success",
+                "data": {
+                  "main": [
+                    [
+                      {
+                        "json": {
+                          "aiteam": {
+                            "version": 1,
+                            "stepId": "buoc"
+                          },
+                          "input": 2,
+                          "resumeUrl": "http://localhost:5679/webhook-waiting/4?signature=mau"
+                        },
+                        "pairedItem": {
+                          "item": 0
+                        }
+                      }
+                    ]
+                  ]
+                }
+              }
+            ],
+            "Chờ": [
+              {
+                "source": [
+                  {
+                    "previousNode": "Giao",
+                    "previousNodeOutput": 0,
+                    "previousNodeRun": 0
+                  }
+                ],
+                "executionStatus": "success",
+                "data": {
+                  "main": [
+                    [
+                      {
+                        "json": {
+                          "headers": {
+                            "host": "localhost:5679",
+                            "connection": "keep-alive",
+                            "accept": "*/*",
+                            "accept-language": "*",
+                            "sec-fetch-mode": "cors",
+                            "user-agent": "node",
+                            "accept-encoding": "gzip, deflate",
+                            "content-length": "0"
+                          },
+                          "params": {},
+                          "query": {},
+                          "body": {},
+                          "webhookUrl": "http://localhost:5679/webhook/3e70de3d-3b43-4998-bd2c-7d5dae2b1750",
+                          "executionMode": "production"
+                        },
+                        "pairedItem": {
+                          "item": 0
+                        }
+                      }
+                    ]
+                  ]
+                }
+              },
+              {
+                "source": [
+                  {
+                    "previousNode": "Giao",
+                    "previousNodeOutput": 0,
+                    "previousNodeRun": 1
+                  }
+                ],
+                "executionStatus": "waiting",
+                "data": {
+                  "main": [
+                    [
+                      {
+                        "json": {
+                          "aiteam": {
+                            "version": 1,
+                            "stepId": "buoc"
+                          },
+                          "input": 2,
+                          "resumeUrl": "http://localhost:5679/webhook-waiting/4?signature=mau"
+                        },
+                        "pairedItem": {
+                          "item": 0
+                        }
+                      }
+                    ]
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "twoBranches": {
+    "status": 200,
+    "body": {
+      "id": "5",
+      "workflowId": "fqseSkLuP4Qoxqet",
+      "status": "waiting",
+      "stoppedAt": "2026-12-26T09:36:03.731Z",
+      "data": {
+        "resultData": {
+          "lastNodeExecuted": "Chờ B",
+          "runData": {
+            "Gọi": [
+              {
+                "source": [],
+                "executionStatus": "success",
+                "data": {
+                  "main": [
+                    [
+                      {
+                        "json": {
+                          "headers": {
+                            "host": "localhost:5679",
+                            "connection": "keep-alive",
+                            "accept": "*/*",
+                            "accept-language": "*",
+                            "sec-fetch-mode": "cors",
+                            "user-agent": "node",
+                            "accept-encoding": "gzip, deflate"
+                          },
+                          "params": {},
+                          "query": {},
+                          "body": {},
+                          "webhookUrl": "http://localhost:5679/webhook/ghi-twoBranches-1798277763217",
+                          "executionMode": "production"
+                        },
+                        "pairedItem": {
+                          "item": 0
+                        }
+                      }
+                    ]
+                  ]
+                }
+              }
+            ],
+            "Giao B": [
+              {
+                "source": [
+                  {
+                    "previousNode": "Gọi",
+                    "previousNodeOutput": 0,
+                    "previousNodeRun": 0
+                  }
+                ],
+                "executionStatus": "success",
+                "data": {
+                  "main": [
+                    [
+                      {
+                        "json": {
+                          "aiteam": {
+                            "version": 1,
+                            "stepId": "buoc"
+                          },
+                          "input": null,
+                          "resumeUrl": "http://localhost:5679/webhook-waiting/5?signature=mau"
+                        },
+                        "pairedItem": {
+                          "item": 0
+                        }
+                      }
+                    ]
+                  ]
+                }
+              }
+            ],
+            "Chờ B": [
+              {
+                "source": [
+                  {
+                    "previousNode": "Giao B",
+                    "previousNodeOutput": 0,
+                    "previousNodeRun": 0
+                  }
+                ],
+                "executionStatus": "waiting",
+                "data": {
+                  "main": [
+                    [
+                      {
+                        "json": {
+                          "aiteam": {
+                            "version": 1,
+                            "stepId": "buoc"
+                          },
+                          "input": null,
+                          "resumeUrl": "http://localhost:5679/webhook-waiting/5?signature=mau"
+                        },
+                        "pairedItem": {
+                          "item": 0
+                        }
+                      }
+                    ]
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "twoItems": {
+    "status": 200,
+    "body": {
+      "id": "6",
+      "workflowId": "7kEttIA6iqSLWfQk",
+      "status": "waiting",
+      "stoppedAt": "2026-12-26T09:36:04.388Z",
+      "data": {
+        "resultData": {
+          "lastNodeExecuted": "Chờ",
+          "runData": {
+            "Gọi": [
+              {
+                "source": [],
+                "executionStatus": "success",
+                "data": {
+                  "main": [
+                    [
+                      {
+                        "json": {
+                          "headers": {
+                            "host": "localhost:5679",
+                            "connection": "keep-alive",
+                            "accept": "*/*",
+                            "accept-language": "*",
+                            "sec-fetch-mode": "cors",
+                            "user-agent": "node",
+                            "accept-encoding": "gzip, deflate"
+                          },
+                          "params": {},
+                          "query": {},
+                          "body": {},
+                          "webhookUrl": "http://localhost:5679/webhook/ghi-twoItems-1798277763817",
+                          "executionMode": "production"
+                        },
+                        "pairedItem": {
+                          "item": 0
+                        }
+                      }
+                    ]
+                  ]
+                }
+              }
+            ],
+            "Hai mục": [
+              {
+                "source": [
+                  {
+                    "previousNode": "Gọi",
+                    "previousNodeOutput": 0,
+                    "previousNodeRun": 0
+                  }
+                ],
+                "executionStatus": "success",
+                "data": {
+                  "main": [
+                    [
+                      {
+                        "json": {
+                          "v": 1
+                        },
+                        "pairedItem": {
+                          "item": 0
+                        }
+                      },
+                      {
+                        "json": {
+                          "v": 2
+                        },
+                        "pairedItem": {
+                          "item": 0
+                        }
+                      }
+                    ]
+                  ]
+                }
+              }
+            ],
+            "Giao": [
+              {
+                "source": [
+                  {
+                    "previousNode": "Hai mục",
+                    "previousNodeOutput": 0,
+                    "previousNodeRun": 0
+                  }
+                ],
+                "executionStatus": "success",
+                "data": {
+                  "main": [
+                    [
+                      {
+                        "json": {
+                          "aiteam": {
+                            "version": 1,
+                            "stepId": "buoc"
+                          },
+                          "input": 1,
+                          "resumeUrl": "http://localhost:5679/webhook-waiting/6?signature=mau"
+                        },
+                        "pairedItem": {
+                          "item": 0
+                        }
+                      },
+                      {
+                        "json": {
+                          "aiteam": {
+                            "version": 1,
+                            "stepId": "buoc"
+                          },
+                          "input": 2,
+                          "resumeUrl": "http://localhost:5679/webhook-waiting/6?signature=mau"
+                        },
+                        "pairedItem": {
+                          "item": 1
+                        }
+                      }
+                    ]
+                  ]
+                }
+              }
+            ],
+            "Chờ": [
+              {
+                "source": [
+                  {
+                    "previousNode": "Giao",
+                    "previousNodeOutput": 0,
+                    "previousNodeRun": 0
+                  }
+                ],
+                "executionStatus": "waiting",
+                "data": {
+                  "main": [
+                    [
+                      {
+                        "json": {
+                          "aiteam": {
+                            "version": 1,
+                            "stepId": "buoc"
+                          },
+                          "input": 1,
+                          "resumeUrl": "http://localhost:5679/webhook-waiting/6?signature=mau"
+                        },
+                        "pairedItem": {
+                          "item": 0
+                        }
+                      },
+                      {
+                        "json": {
+                          "aiteam": {
+                            "version": 1,
+                            "stepId": "buoc"
+                          },
+                          "input": 2,
+                          "resumeUrl": "http://localhost:5679/webhook-waiting/6?signature=mau"
+                        },
+                        "pairedItem": {
+                          "item": 1
+                        }
+                      }
+                    ]
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "ownWait": {
+    "status": 200,
+    "body": {
+      "id": "7",
+      "workflowId": "OYuPV3Sduc1XjpJq",
+      "status": "waiting",
+      "stoppedAt": "2026-12-26T09:36:05.329Z",
+      "data": {
+        "resultData": {
+          "lastNodeExecuted": "Chờ",
+          "runData": {
+            "Gọi": [
+              {
+                "source": [],
+                "executionStatus": "success",
+                "data": {
+                  "main": [
+                    [
+                      {
+                        "json": {
+                          "headers": {
+                            "host": "localhost:5679",
+                            "connection": "keep-alive",
+                            "accept": "*/*",
+                            "accept-language": "*",
+                            "sec-fetch-mode": "cors",
+                            "user-agent": "node",
+                            "accept-encoding": "gzip, deflate"
+                          },
+                          "params": {},
+                          "query": {},
+                          "body": {},
+                          "webhookUrl": "http://localhost:5679/webhook/ghi-ownWait-1798277764794",
+                          "executionMode": "production"
+                        },
+                        "pairedItem": {
+                          "item": 0
+                        }
+                      }
+                    ]
+                  ]
+                }
+              }
+            ],
+            "Chờ": [
+              {
+                "source": [
+                  {
+                    "previousNode": "Gọi",
+                    "previousNodeOutput": 0,
+                    "previousNodeRun": 0
+                  }
+                ],
+                "executionStatus": "waiting",
+                "data": {
+                  "main": [
+                    [
+                      {
+                        "json": {
+                          "headers": {
+                            "host": "localhost:5679",
+                            "connection": "keep-alive",
+                            "accept": "*/*",
+                            "accept-language": "*",
+                            "sec-fetch-mode": "cors",
+                            "user-agent": "node",
+                            "accept-encoding": "gzip, deflate"
+                          },
+                          "params": {},
+                          "query": {},
+                          "body": {},
+                          "webhookUrl": "http://localhost:5679/webhook/ghi-ownWait-1798277764794",
+                          "executionMode": "production"
+                        },
+                        "pairedItem": {
+                          "item": 0
+                        }
+                      }
+                    ]
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "finished": {
+    "status": 200,
+    "body": {
+      "id": "8",
+      "workflowId": "p6IRZnEiaoMIwlXo",
+      "status": "success",
+      "stoppedAt": "2026-12-26T09:36:05.968Z",
+      "data": {
+        "resultData": {
+          "lastNodeExecuted": "Gọi",
+          "runData": {
+            "Gọi": [
+              {
+                "source": [],
+                "executionStatus": "success",
+                "data": {
+                  "main": [
+                    [
+                      {
+                        "json": {
+                          "headers": {
+                            "host": "localhost:5679",
+                            "connection": "keep-alive",
+                            "accept": "*/*",
+                            "accept-language": "*",
+                            "sec-fetch-mode": "cors",
+                            "user-agent": "node",
+                            "accept-encoding": "gzip, deflate"
+                          },
+                          "params": {},
+                          "query": {},
+                          "body": {},
+                          "webhookUrl": "http://localhost:5679/webhook/ghi-finished-1798277765421",
+                          "executionMode": "production"
+                        },
+                        "pairedItem": {
+                          "item": 0
+                        }
+                      }
+                    ]
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "listWaiting": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "id": "3",
+          "workflowId": "nagWIZJWgVvz4fJm",
+          "status": "waiting",
+          "startedAt": "2026-12-26T09:36:02.010Z",
+          "stoppedAt": "2026-12-26T09:36:02.100Z"
+        }
+      ],
+      "nextCursor": null
+    }
+  },
+  "missing": {
+    "status": 404,
+    "body": {
+      "message": "Not Found"
+    }
+  }
+}

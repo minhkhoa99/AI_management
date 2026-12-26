@@ -53,6 +53,13 @@ export class DeleteDepartmentUseCase {
         { code: 'DEPARTMENT_HAS_SCHEDULES' },
       );
     }
+    const n8nStepCount = this.workload.countN8nStepsOfDepartment(departmentId);
+    if (n8nStepCount > 0) {
+      throw new ConflictError(
+        `Phòng "${department.name}" đang làm ${n8nStepCount} bước việc của luồng n8n. Sửa hoặc xoá các bước đó trước.`,
+        { code: 'DEPARTMENT_HAS_N8N_STEPS' },
+      );
+    }
     this.departmentRepository.deleteDepartment(departmentId);
   }
 }

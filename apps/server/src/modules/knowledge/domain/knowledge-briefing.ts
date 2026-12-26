@@ -1,3 +1,4 @@
+import { stripAiteamTags } from '../../orchestration/domain/workflow-proposal-prompt';
 import { createHash } from 'node:crypto';
 import { LESSON_BODY_MAX_LENGTH, type KnowledgeLessonSource } from '@aiteam/contracts';
 
@@ -182,17 +183,6 @@ function describeFile(file: BriefingFile): string {
 
 function cleanCodeMapText(text: string): string {
   return stripAiteamTags(text.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ''));
-}
-
-/** Repeated until stable, so nested pieces cannot rebuild a tag. */
-function stripAiteamTags(text: string): string {
-  let previous: string;
-  let current = text;
-  do {
-    previous = current;
-    current = current.replace(/<\/?aiteam-[^>]*>/gi, '');
-  } while (current !== previous);
-  return current;
 }
 
 function utf8Length(line: string): number {

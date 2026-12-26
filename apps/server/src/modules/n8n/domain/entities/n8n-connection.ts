@@ -34,9 +34,9 @@ export class N8nConnection {
 
   /**
    * Without a new key the stored one is kept, except when the origin changes: a key is never
-   * silently sent to another server, nor over http after https.
+   * silently sent to another server, nor over http after https. Returns whether the address changed.
    */
-  updateDetails(details: N8nConnectionDetails, newKey: StoredN8nKey | null): void {
+  updateDetails(details: N8nConnectionDetails, newKey: StoredN8nKey | null): boolean {
     const normalised = normaliseDetails(details);
     const originChanged = new URL(normalised.baseUrl).origin !== new URL(this.state.baseUrl).origin;
     if (newKey === null && originChanged) {
@@ -44,7 +44,9 @@ export class N8nConnection {
         code: 'API_KEY_REQUIRED_FOR_NEW_HOST',
       });
     }
+    const addressChanged = normalised.baseUrl !== this.state.baseUrl;
     this.state = { ...this.state, ...normalised, ...(newKey ?? {}) };
+    return addressChanged;
   }
 
   toState(): N8nConnectionState {

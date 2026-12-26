@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
+import type { ServerResponse } from 'node:http';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Res } from '@nestjs/common';
 import {
   type CreatedN8nFlow,
   type CreateN8nFlowRequest,
@@ -7,15 +8,19 @@ import {
   type N8nConnectionCheck,
   n8nFlowIdSchema,
   type N8nFlowList,
+  type N8nFlowPermission,
   type N8nFlowProposal,
   type ProposeN8nFlowRequest,
   proposeN8nFlowRequestSchema,
   type ToggleN8nFlowRequest,
+  type ToggleN8nFlowPermissionRequest,
+  toggleN8nFlowPermissionRequestSchema,
   toggleN8nFlowRequestSchema,
 } from '@aiteam/contracts';
 import { ZodRequestPipe } from '../../../../shared/validation/zod-request.pipe';
 import { CreateN8nFlowUseCase } from '../../application/use-cases/create-n8n-flow.use-case';
 import {
+  AllowFlowHandoverUseCase,
   CheckN8nConnectionUseCase,
   ListN8nFlowsUseCase,
   ToggleN8nFlowUseCase,
@@ -33,6 +38,7 @@ export class N8nFlowsController {
     private readonly toggleN8nFlowUseCase: ToggleN8nFlowUseCase,
     private readonly proposeN8nFlowUseCase: ProposeN8nFlowUseCase,
     private readonly createN8nFlowUseCase: CreateN8nFlowUseCase,
+    private readonly allowFlowHandoverUseCase: AllowFlowHandoverUseCase,
   ) {}
 
   @Post('checks')
@@ -55,8 +61,14 @@ export class N8nFlowsController {
   proposeN8nFlow(
     @Param('connectionId', connectionIdPipe) connectionId: string,
     @Body(new ZodRequestPipe(proposeN8nFlowRequestSchema)) request: ProposeN8nFlowRequest,
+    @Res({ passthrough: true }) { raw: response }: { raw: ServerResponse },
   ): Promise<N8nFlowProposal> {
-    return this.proposeN8nFlowUseCase.proposeN8nFlow(connectionId, request);
+    // The user closed the panel or the page: the AI must not go on for nobody.
+    const departure = new AbortController();
+    response.once('close', () => {
+      if (!response.writableFinished) departure.abort();
+    });
+    return this.proposeN8nFlowUseCase.proposeN8nFlow(connectionId, request, departure.signal);
   }
 
   @Post('flows')
@@ -75,5 +87,15 @@ export class N8nFlowsController {
     @Body(new ZodRequestPipe(toggleN8nFlowRequestSchema)) request: ToggleN8nFlowRequest,
   ): Promise<void> {
     return this.toggleN8nFlowUseCase.toggleN8nFlow(connectionId, flowId, request.active);
+  }
+
+  @Patch('flows/:flowId/handover')
+  allowFlowHandover(
+    @Param('connectionId', connectionIdPipe) connectionId: string,
+    @Param('flowId', new ZodRequestPipe(n8nFlowIdSchema, 'Mã luồng')) flowId: string,
+    @Body(new ZodRequestPipe(toggleN8nFlowPermissionRequestSchema))
+    request: ToggleN8nFlowPermissionRequest,
+  ): Promise<N8nFlowPermission> {
+    return this.allowFlowHandoverUseCase.allowFlowHandover(connectionId, flowId, request.allowed);
   }
 }

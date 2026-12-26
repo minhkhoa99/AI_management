@@ -231,7 +231,8 @@ Thiết kế: `docs/superpowers/specs/2026-12-24-automation-design.md`.
 
 ## Luồng n8n (module n8n)
 
-Thiết kế: `docs/superpowers/specs/2026-12-26-n8n-flows-design.md` (đợt 1: kết nối, danh sách, bật/tắt, AI gợi ý).
+Thiết kế: `docs/superpowers/specs/2026-12-26-n8n-flows-design.md` (đợt 1: kết nối, danh sách, bật/tắt, AI gợi ý; đợt 2:
+bước việc).
 
 - aiteam chỉ gọi ra REST API của n8n (máy này hoặc cloud); lưu URL và API key đã mã hoá, API chỉ trả 4 ký tự
   cuối, đổi máy chủ phải nhập lại key. Mọi lần gọi: từ chối redirect, 15 giây, tối đa 5 MB.
@@ -240,6 +241,17 @@ Thiết kế: `docs/superpowers/specs/2026-12-26-n8n-flows-design.md` (đợt 1:
 - AI chỉ viết bản nháp bằng các node trong `domain/n8n-node-catalog.ts`; bản nháp được kiểm lại khi tạo. Luồng tạo
   ra luôn tắt, chỉ người dùng bật. Không tự gửi lại lệnh tạo (`N8N_CREATE_UNCERTAIN`).
 - Log chỉ có id, trạng thái, mã lỗi. Thông báo lỗi có trích nội dung luồng thì đặt `hasPrivateMessage`.
+- **Bước việc**: luồng giao việc bằng node Set (`aiteam`, `input`, `resumeUrl`) + node Wait; aiteam đọc các lần chạy
+  đang chờ (mỗi 10 giây, chỉ luồng được phép), làm, rồi POST kết quả về `resumeUrl`. Dữ liệu từ n8n chỉ chọn được
+  `stepId` và `input`; ai làm, quyền, cách duyệt do người dùng đặt trong aiteam.
+- `resumeUrl` là bí mật: phải cùng origin với kết nối và nằm dưới `/webhook-waiting/`, mã hoá khi lưu, không ra API,
+  log hay thông báo lỗi; POST không kèm API key. Trước mỗi lần gửi (kể cả gửi lại) kiểm lần chạy còn chờ đúng node,
+  đúng lượt. `returning` ghi xuống đĩa trước khi gọi mạng.
+- Bước AI độc lập chạy không công cụ. Chỉ engine chứng minh được không có công cụ (`canRunWithoutTools`: Claude Code
+  `--tools ""`, Custom API) mới được "Tự động hoàn toàn"; Codex, Antigravity luôn chờ duyệt.
+- Bước phòng ban là task thường; agent ghi `.aiteam-outbox/result.json`, nền tảng kiểm trước khi duyệt (sai thì trả lại
+  tối đa 2 lần). `TaskOutboxGate` nhận nhiều `TaskOutbox`; orchestration không biết n8n.
+- `packages/contracts/src/n8n-step-requests.ts` nằm riêng vì chuông duyệt nạp nó ở mọi trang (ngân sách bundle).
 - Sửa danh mục node hoặc nâng n8n: `N8N_URL=… N8N_API_KEY=… node scripts/record-n8n-api.mjs [--check-catalog]`
   với một n8n tạm (script tạo rồi xoá luồng thử).
 

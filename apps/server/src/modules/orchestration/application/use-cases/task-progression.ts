@@ -168,7 +168,7 @@ export class TaskProgression {
       const report = this.eventLog.listStepReports(task.id).at(-1);
       this.approvalRequests.requestApproval(task, {
         kind: 'final_review',
-        summary: 'Lịch đã chạy xong: chờ bạn duyệt kết quả',
+        summary: 'Việc đã xong: chờ bạn duyệt kết quả',
         request: report?.summary ?? 'Duyệt để hoàn thành task.',
         step: null,
         agent:

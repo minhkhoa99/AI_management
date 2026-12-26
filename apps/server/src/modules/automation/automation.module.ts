@@ -45,7 +45,6 @@ import {
   ToggleScheduleUseCase,
   UpdateScheduleUseCase,
 } from './application/use-cases/manage-schedule.use-cases';
-import { OldRunWorkspaces } from './application/use-cases/old-run-workspaces';
 import { RunScheduleNowUseCase } from './application/use-cases/run-schedule-now.use-case';
 import { ScheduleConfigurationPolicy } from './application/use-cases/schedule-configuration-policy';
 import { SchedulePresenter } from './application/use-cases/schedule-presenter';
@@ -99,10 +98,10 @@ import { SchedulesController } from './presentation/controllers/schedules.contro
     UpdateScheduleUseCase,
     ToggleScheduleUseCase,
     DeleteScheduleUseCase,
-    OldRunWorkspaces,
     RunScheduleNowUseCase,
     CreateDueTasksUseCase,
     DueSchedulesTrigger,
   ],
+  exports: [OUTBOX_FILES],
 })
 export class AutomationModule {}

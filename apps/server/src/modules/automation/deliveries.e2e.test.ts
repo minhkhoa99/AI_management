@@ -298,6 +298,8 @@ describe('deliveries', { timeout: 60_000 }, () => {
     const schedule = await createSchedule(action.id);
     const outboxOfRuns = app.application.get(CollectOutboxUseCase);
     app.application.get(TaskOutboxGate, { strict: false }).connectOutbox({
+      ownsTask: (taskId) => outboxOfRuns.ownsTask(taskId),
+      describeInput: () => null,
       openOutbox: (taskId) => outboxOfRuns.openOutbox(taskId),
       describeOutbox: (taskId) => outboxOfRuns.describeOutbox(taskId),
       collectOutbox: async (input) => {
@@ -483,7 +485,7 @@ describe('deliveries', { timeout: 60_000 }, () => {
     await setAccess('read_only');
     const other = await createAction();
     expect((await saveSchedule(other.id)).body).toMatchObject({
-      error: { code: 'SCHEDULE_AGENT_CANNOT_WRITE' },
+      error: { code: 'RESULT_AGENT_CANNOT_WRITE' },
     });
   });
 

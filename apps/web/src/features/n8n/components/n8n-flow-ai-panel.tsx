@@ -2,6 +2,7 @@
 
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import {
+  AITEAM_STEP_TYPE,
   type CreatedN8nFlow,
   N8N_FEEDBACK_MAX_LENGTH,
   N8N_GOAL_MAX_LENGTH,
@@ -19,7 +20,8 @@ import {
   toEngineRequest,
 } from '../../org/components/engine-fields';
 import { createN8nFlow, proposeN8nFlow } from '../n8n-api';
-import { describeNextSteps } from '../n8n-labels';
+import { describeNextSteps, putSavedStep } from '../n8n-labels';
+import { N8nStepForm } from './n8n-step-form';
 import styles from './n8n.module.css';
 
 /** AI drafts a flow; the user reads it, corrects it in words, then creates it turned off. */
@@ -35,18 +37,15 @@ export function N8nFlowAiPanel({
   const [engine, setEngine] = useState<EngineChoice>(DEFAULT_ENGINE_CHOICE);
   const [proposal, setProposal] = useState<N8nFlowProposal | null>(null);
   const [created, setCreated] = useState<CreatedN8nFlow | null>(null);
+  /** Name of the draft's step that is being saved. */
+  const [savedNodeName, setSavedNodeName] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const drafting = useActionOutcome();
   const creating = useActionOutcome();
   const isPending = drafting.isPending || creating.isPending;
-  // Closing the panel unmounts it; an answer that comes later is dropped.
-  const isMounted = useRef(true);
-  useEffect(() => {
-    isMounted.current = true;
-    return () => {
-      isMounted.current = false;
-    };
-  }, []);
+  // Closing the panel unmounts it and stops the AI.
+  const question = useRef<AbortController | null>(null);
+  useEffect(() => () => question.current?.abort(), []);
 
   const askForFlow = async (event: FormEvent, revisedProposal: N8nFlowProposal | null) => {
     event.preventDefault();
@@ -60,15 +59,18 @@ export function N8nFlowAiPanel({
       return;
     }
     setFormError(null);
+    const asked = new AbortController();
+    question.current = asked;
     const answer = await drafting.performAction(
-      () => proposeN8nFlow(connection.id, parsed.data),
+      () => proposeN8nFlow(connection.id, parsed.data, asked.signal),
       () => null,
     );
-    if (answer !== undefined && isMounted.current) {
+    if (answer !== undefined && !asked.signal.aborted) {
       // Not earlier: a failed question must not bring the create button back.
       creating.clearOutcome();
       setProposal(answer);
       setCreated(null);
+      setSavedNodeName(null);
       setFeedback('');
     }
   };
@@ -135,6 +137,30 @@ export function N8nFlowAiPanel({
       {proposal !== null && (
         <div className={styles.stack}>
           <DraftSteps proposal={proposal} />
+          {proposal.newSteps.map(({ nodeName, step }) =>
+            savedNodeName === nodeName ? (
+              <N8nStepForm
+                key={nodeName}
+                editedStep={null}
+                suggestion={step}
+                onClose={() => setSavedNodeName(null)}
+                onSaved={({ id }) => setProposal(putSavedStep(proposal, nodeName, id))}
+              />
+            ) : (
+              <div key={nodeName} className={styles.header}>
+                <p className={styles.muted}>
+                  Bước việc mới “{step.name}”: chọn ai làm rồi lưu, để luồng dùng được.
+                </p>
+                <button
+                  type="button"
+                  className={controlStyles.secondaryButton}
+                  onClick={() => setSavedNodeName(nodeName)}
+                >
+                  Lưu bước này…
+                </button>
+              </div>
+            ),
+          )}
           {created === null ? (
             <>
               <form
@@ -165,7 +191,7 @@ export function N8nFlowAiPanel({
                     <button
                       type="button"
                       className={controlStyles.primaryButton}
-                      disabled={isPending}
+                      disabled={isPending || proposal.newSteps.length > 0}
                       onClick={() => void createFlow(proposal.draft)}
                     >
                       Tạo trên n8n
@@ -183,6 +209,8 @@ export function N8nFlowAiPanel({
                 Đã tạo “{proposal.draft.name}” trên n8n. Luồng đang tắt: mở n8n để điền chỗ còn
                 thiếu{proposal.credentialsNeeded.length > 0 ? ' và gắn tài khoản' : ''}, rồi bật ở
                 đây hoặc trong n8n.
+                {proposal.draft.nodes.some(({ type }) => type === AITEAM_STEP_TYPE) &&
+                  ' Luồng có bước giao cho aiteam: cho phép luồng giao việc ở danh sách dưới.'}
               </p>
               <div className={controlStyles.buttonRow}>
                 <a

@@ -21,6 +21,10 @@ export class SqliteN8nConnectionRepository implements N8nConnectionRepository {
   private readonly insertStatement: StatementSync;
   private readonly updateStatement: StatementSync;
   private readonly deleteStatement: StatementSync;
+  private readonly selectAllowedFlowsStatement: StatementSync;
+  private readonly allowFlowStatement: StatementSync;
+  private readonly forbidFlowStatement: StatementSync;
+  private readonly forbidAllFlowsStatement: StatementSync;
 
   constructor(@Inject(SQLITE_DATABASE) database: DatabaseSync) {
     this.selectAllStatement = database.prepare(
@@ -36,6 +40,18 @@ export class SqliteN8nConnectionRepository implements N8nConnectionRepository {
       'UPDATE n8n_connections SET name = ?, base_url = ?, encrypted_key = ?, key_hint = ? WHERE id = ?',
     );
     this.deleteStatement = database.prepare('DELETE FROM n8n_connections WHERE id = ?');
+    this.selectAllowedFlowsStatement = database.prepare(
+      'SELECT flow_id FROM n8n_flow_permissions WHERE connection_id = ? ORDER BY rowid',
+    );
+    this.allowFlowStatement = database.prepare(
+      'INSERT INTO n8n_flow_permissions (connection_id, flow_id) VALUES (?, ?) ON CONFLICT DO NOTHING',
+    );
+    this.forbidFlowStatement = database.prepare(
+      'DELETE FROM n8n_flow_permissions WHERE connection_id = ? AND flow_id = ?',
+    );
+    this.forbidAllFlowsStatement = database.prepare(
+      'DELETE FROM n8n_flow_permissions WHERE connection_id = ?',
+    );
   }
 
   listN8nConnections(): N8nConnection[] {
@@ -59,6 +75,24 @@ export class SqliteN8nConnectionRepository implements N8nConnectionRepository {
 
   deleteN8nConnection(connectionId: string): void {
     this.deleteStatement.run(connectionId);
+  }
+
+  listAllowedFlowIds(connectionId: string): string[] {
+    return (this.selectAllowedFlowsStatement.all(connectionId) as { flow_id: string }[]).map(
+      (row) => row.flow_id,
+    );
+  }
+
+  allowFlow(connectionId: string, flowId: string): void {
+    this.allowFlowStatement.run(connectionId, flowId);
+  }
+
+  forbidFlow(connectionId: string, flowId: string): void {
+    this.forbidFlowStatement.run(connectionId, flowId);
+  }
+
+  forbidAllFlows(connectionId: string): void {
+    this.forbidAllFlowsStatement.run(connectionId);
   }
 }
 

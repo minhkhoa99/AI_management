@@ -73,6 +73,8 @@ Ký hiệu cột GĐ: giai đoạn thực hiện trong `IMPLEMENTATION_PLAN.md`.
 | Thẻ "Hạn mức còn lại" (Claude Code, Codex, Antigravity: % còn lại từng cửa sổ, giờ reset, nút ↻ đọc lại) | `GET /api/local-engines/quota`, `POST /api/local-engines/quota/refresh`, SSE `engine_quota.changed` | `EngineQuotaMonitor` (+ `CliClaudeQuotaReader`, `CliCodexQuotaReader`, `CliAntigravityQuotaReader`) · providers; task chờ hạn mức do `QuotaWaitPlanner` · orchestration | sau 5 |
 | Tìm agent hoặc task | lọc phía client trên dữ liệu đã tải; nếu nhiều thì `GET /api/search?q=` | `SearchWorkspaceUseCase` · orchestration | 3 |
 | Chuông + số yêu cầu chờ duyệt | `GET /api/approvals?status=pending`, SSE `approval.*` | `ListPendingApprovalsUseCase` · orchestration | 3 |
+| Chuông: việc của bước AI độc lập chờ duyệt (bấm mở `/automations?n8n=<kết nối>`) | `GET /api/n8n/step-requests?status=waiting_approval` | `ListStepRequestsUseCase` · n8n | n8n 2 |
+| Kết quả trong yêu cầu duyệt của task do luồng n8n giao | `GET /api/n8n/step-requests?taskId=` | `ListStepRequestsUseCase` · n8n | n8n 2 |
 | Nút "Chạy mô phỏng" | bỏ khi làm thật, thay bằng "Tạo task" | — | — |
 
 ### 4.2 Tổng quan `/`
@@ -174,6 +176,11 @@ Quy tắc domain cần test: không tạo vòng lặp báo cáo; một ghế ch�
 | "AI gợi ý luồng", "Sửa bản nháp" | `POST /api/n8n/connections/:id/flow-proposals` (chỉ bản nháp) | `ProposeN8nFlowUseCase` · n8n | n8n 1 |
 | "Tạo trên n8n" (luồng tạo ra luôn tắt) | `POST /api/n8n/connections/:id/flows` | `CreateN8nFlowUseCase` · n8n | n8n 1 |
 | "Tự tạo trong n8n", "Mở n8n" | mở tab mới tới n8n | — | n8n 1 |
+| Cho phép luồng giao việc (báo số lần chạy đang chờ sẵn) | `PATCH /api/n8n/connections/:id/flows/:flowId/handover` | `AllowFlowHandoverUseCase` · n8n | n8n 2 |
+| Việc chưa trả kết quả; 10 việc gần nhất của luồng | `GET /api/n8n/step-requests?connectionId=[&flowId=]`, SSE `n8n_request.changed` | `ListStepRequestsUseCase` · n8n | n8n 2 |
+| Duyệt / Làm lại kèm góp ý / Bỏ bước này | `POST /api/n8n/step-requests/:id/decision` | `DecideStepRequestUseCase` · n8n | n8n 2 |
+| Tab Bước việc: tạo, sửa, xoá | `GET`/`POST /api/n8n/steps`, `PUT`/`DELETE /api/n8n/steps/:id` | `manage-n8n-step.use-cases.ts` · n8n | n8n 2 |
+| "Sao chép bước" | clipboard (nội dung có sẵn trong danh sách bước) | — | n8n 2 |
 
 ### 4.6 Theo dõi trực tiếp `/monitor?dept=&agent=&tab=`
 

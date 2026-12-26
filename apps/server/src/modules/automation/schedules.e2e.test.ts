@@ -21,7 +21,7 @@ import {
   waitFor,
 } from '../../test-support/scripted-engine';
 import { startTestApplication, type TestApplication } from '../../test-support/test-application';
-import { KEPT_RUN_WORKSPACES } from './application/use-cases/old-run-workspaces';
+import { KEPT_TASK_WORKSPACES } from '../orchestration/application/use-cases/old-task-workspaces';
 
 const DAY_MS = 86_400_000;
 /** Local "HH:mm" of a moment. */
@@ -312,7 +312,7 @@ describe('schedules', { timeout: 60_000 }, () => {
     const insertRun = app.database.prepare(
       "INSERT INTO schedule_runs (id, schedule_id, run_trigger, due_at, created_at) VALUES (?, ?, 'manual', 'x', '2099-01-01')",
     );
-    for (let index = 1; index < KEPT_RUN_WORKSPACES; index += 1) {
+    for (let index = 1; index < KEPT_TASK_WORKSPACES; index += 1) {
       insertRun.run(`filler-${index}`, created.id);
     }
     expect(existsSync(worktree)).toBe(true);

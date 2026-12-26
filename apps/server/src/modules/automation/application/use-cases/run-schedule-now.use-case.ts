@@ -1,11 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Schedule as ScheduleDto } from '@aiteam/contracts';
 import { ConflictError } from '../../../../shared/errors/app-error';
+import { OldTaskWorkspaces } from '../../../orchestration/application/use-cases/old-task-workspaces';
 import {
   SCHEDULE_REPOSITORY,
   type ScheduleRepository,
 } from '../../domain/repositories/schedule.repository';
-import { OldRunWorkspaces } from './old-run-workspaces';
 import { requireSchedule } from './schedule-lookup';
 import { SchedulePresenter } from './schedule-presenter';
 import { ScheduleRunLauncher } from './schedule-run-launcher';
@@ -17,7 +17,7 @@ export class RunScheduleNowUseCase {
     @Inject(SCHEDULE_REPOSITORY) private readonly scheduleRepository: ScheduleRepository,
     private readonly runLauncher: ScheduleRunLauncher,
     private readonly presenter: SchedulePresenter,
-    private readonly oldRunWorkspaces: OldRunWorkspaces,
+    private readonly oldTaskWorkspaces: OldTaskWorkspaces,
   ) {}
 
   runScheduleNow(scheduleId: string): Promise<ScheduleDto> {
@@ -42,7 +42,9 @@ export class RunScheduleNowUseCase {
       now,
     );
     // Slow (git) and never rejects: the answer does not wait for it.
-    void this.oldRunWorkspaces.releaseOldWorkspaces(scheduleId);
+    void this.oldTaskWorkspaces.releaseOldWorkspaces((keptTasks) =>
+      this.scheduleRepository.listTaskIdsToRelease(scheduleId, keptTasks),
+    );
     return this.presenter.presentSchedule(requireSchedule(this.scheduleRepository, scheduleId));
   }
 }

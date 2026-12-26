@@ -35,7 +35,9 @@ export class AskAgentOnceUseCase implements OneShotAgentRunner {
     snapshot: EngineSnapshot;
     prompt: string;
     runKey: string;
+    signal?: AbortSignal;
   }): Promise<string> {
+    if (request.signal?.aborted === true) throw describeUnansweredQuestion({ kind: 'cancelled' });
     const { engine, model, permissions, apiConnection } = this.runPreparer.prepareAgentRun({
       ...request.snapshot,
       accessLevel: 'read_only',
@@ -65,6 +67,11 @@ export class AskAgentOnceUseCase implements OneShotAgentRunner {
       workspace.disposeSampleWorkspace();
       throw error;
     }
+    request.signal?.addEventListener(
+      'abort',
+      () => this.testRunRegistry.cancelEngineTestRun(testRunId),
+      { once: true },
+    );
     return new Promise((resolve, reject) => {
       let lastMessage: string | null = null;
       let terminalEvent: TerminalEngineEvent | null = null;

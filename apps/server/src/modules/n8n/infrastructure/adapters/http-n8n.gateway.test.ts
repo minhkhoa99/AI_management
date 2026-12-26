@@ -3,7 +3,9 @@ import { inspect } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AppError } from '../../../../shared/errors/app-error';
 import { type FakeN8n, startFakeN8n } from '../../../../test-support/fake-n8n';
+import { readHandover } from '../../domain/handover';
 import recorded from './__fixtures__/n8n-api.json';
+import waiting from './__fixtures__/n8n-waiting-runs.json';
 import { HttpN8nGateway } from './http-n8n.gateway';
 
 const WORKFLOWS = '/api/v1/workflows';
@@ -171,5 +173,62 @@ describe('HttpN8nGateway', () => {
     n8n.respondWith('POST', WORKFLOWS, responder);
     expect((await failureOf(gateway.createFlow(n8n, FLOW))).code).toBe('N8N_CREATE_UNCERTAIN');
     expect(n8n.requests).toHaveLength(1);
+  });
+
+  describe('runs that wait', () => {
+    const readRecorded = (name: keyof typeof waiting) => {
+      n8n.respondWith('GET', `${EXECUTIONS}/7`, () => waiting[name]);
+      return gateway.readWaitingRun(n8n, '7');
+    };
+
+    it('lists them for one flow, without their content', async () => {
+      n8n.respondWith('GET', EXECUTIONS, () => waiting.listWaiting);
+      const flowId = waiting.oneItem.body.workflowId;
+      expect(await gateway.listWaitingRuns(n8n, flowId)).toEqual([
+        { runId: waiting.oneItem.body.id, stoppedAt: waiting.oneItem.body.stoppedAt },
+      ]);
+      const { query } = n8n.requests.at(-1)!;
+      expect(Object.fromEntries(query)).toEqual({
+        status: 'waiting',
+        workflowId: flowId,
+        limit: '100',
+      });
+    });
+
+    it.each([
+      ['oneItem', 'Chờ', 0, 'valid'],
+      ['twoBranches', 'Chờ B', 0, 'valid'],
+      ['twoItems', 'Chờ', 0, 'invalid'],
+      ['ownWait', 'Chờ', 0, 'foreign'],
+    ] as const)('reads a real run: %s', async (name, waitNode, waitRound, kind) => {
+      const waitingRun = await readRecorded(name);
+      expect(waitingRun).toMatchObject({
+        runId: waiting[name].body.id,
+        flowId: waiting[name].body.workflowId,
+        waitNode,
+        waitRound,
+      });
+      expect(readHandover(waitingRun!, 'http://localhost:5679').kind).toBe(kind);
+    });
+
+    it('reads the current round of a loop', async () => {
+      const waitingRun = await readRecorded('secondRound');
+      expect(waitingRun).toMatchObject({ waitNode: 'Chờ', waitRound: 1 });
+      expect(readHandover(waitingRun!, 'http://localhost:5679')).toMatchObject({
+        kind: 'valid',
+        stepId: 'buoc',
+        input: '2',
+      });
+    });
+
+    it('says when a run no longer waits or is gone', async () => {
+      expect(await readRecorded('finished')).toBeNull();
+      expect(await readRecorded('missing')).toBeNull();
+    });
+
+    it('does not take the 404 of another server for a deleted run', async () => {
+      n8n.respondWith('GET', `${EXECUTIONS}/7`, () => ({ status: 404, body: '<html>' }));
+      expect((await failureOf(gateway.readWaitingRun(n8n, '7'))).code).toBe('N8N_API_MISSING');
+    });
   });
 });

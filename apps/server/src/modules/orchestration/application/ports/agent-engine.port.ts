@@ -25,6 +25,8 @@ export interface AgentSessionRequest {
   /** Continue an earlier engine session (Claude session id / Codex thread id). */
   resumeSessionRef: string | null;
   apiConnection: ApiConnectionCredentials | null;
+  /** The engine only answers. Only engines of canRunWithoutTools honour it. */
+  withoutTools?: boolean;
 }
 
 /**

@@ -13,6 +13,7 @@ import {
   AGENT_PROVIDERS,
   API_FORMATS,
   LOCAL_ENGINES,
+  N8N_REQUEST_STATUSES,
   STEP_FAILURE_ACTIONS,
   STEP_GATES,
   STEP_RETRY_LIMITS,
@@ -48,6 +49,8 @@ function seedParentRows(database: DatabaseSync): void {
       VALUES ('schedule', 'dept', '{}', '2026-12-24', '{}', 'unattended', '2026-12-25');
     INSERT INTO delivery_actions (id, name, kind, config_json, fields_json, dedupe_fields_json)
       VALUES ('action', 'A', 'http', '{}', '[]', '[]');
+    INSERT INTO n8n_connections (id, name, base_url, encrypted_key)
+      VALUES ('n8n', 'N', 'http://localhost:5678', 'x');
   `);
 }
 
@@ -296,6 +299,30 @@ const ENUMERATED_COLUMNS: EnumeratedColumn[] = [
       database
         .prepare(
           "INSERT INTO deliveries (id, action_id, position, fields_json, rendered_json, dedupe_key, status) VALUES (?, 'action', 0, '{}', '{}', ?, ?)",
+        )
+        .run(rowId, rowId, value),
+  },
+  {
+    table: 'n8n_steps',
+    column: 'review_policy',
+    contractValues: TASK_REVIEW_POLICIES,
+    invalidValue: 'never',
+    insertRowWith: (database, value, rowId) =>
+      database
+        .prepare(
+          "INSERT INTO n8n_steps (id, name, instructions, result_json, review_policy, daily_limit, runner_json) VALUES (?, 'S', 'I', '{}', ?, 20, '{}')",
+        )
+        .run(rowId, value),
+  },
+  {
+    table: 'n8n_step_requests',
+    column: 'status',
+    contractValues: N8N_REQUEST_STATUSES,
+    invalidValue: 'lost',
+    insertRowWith: (database, value, rowId) =>
+      database
+        .prepare(
+          "INSERT INTO n8n_step_requests (id, connection_id, flow_id, execution_id, wait_node, wait_round, step_name, status) VALUES (?, 'n8n', 'flow', ?, 'W', 0, 'S', ?)",
         )
         .run(rowId, rowId, value),
   },

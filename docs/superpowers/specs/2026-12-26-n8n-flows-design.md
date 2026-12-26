@@ -54,7 +54,10 @@ Cách nối cho D: n8n gọi vào aiteam thì cloud không tới được `127.0
   nếu node đó ghi ra.
 - POST tới địa chỉ đó thì luồng chạy tiếp, bước sau đọc được `$json.body`. Thiếu chữ ký: 401. Lần chạy đã
   xong: 409.
-- Chưa thử: n8n cloud, luồng có nhiều bước chờ, vòng lặp. Đợt 2 phải thử hai mục sau trước khi code.
+- Nhiều bước chờ, vòng lặp: mỗi lần chạy chỉ có một node Wait hoạt động; nhánh song song thứ hai đợi nhánh đầu
+  xong. Mọi node Wait và mọi vòng lặp của một lần chạy dùng chung một địa chỉ tiếp tục.
+- Claude Code 2.1.358 với `--tools ""`: `tools: []`, AI không đọc được file.
+- Chưa thử: n8n cloud.
 
 ## 4. Kết nối n8n
 
@@ -83,7 +86,7 @@ Mỗi bước việc: tên, yêu cầu cho AI, dạng kết quả (chữ, hoặc
   rỗng không ngăn được, vì quyền `read_only` hiện tại vẫn đọc file được. Nên bước độc lập kiểu trả lời _(đề
   xuất)_:
   - Claude Code chạy với `--tools ""` (không công cụ nào), Custom API vốn không có công cụ: được chọn tự động
-    hoàn toàn. Đợt 2 phải thử thật cờ này trước khi dựa vào.
+    hoàn toàn. Đã thử thật cờ này ở đợt 2.
   - Codex và Antigravity chưa có cách tắt hết công cụ đã kiểm chứng: bắt buộc "Chờ tôi duyệt".
 - Phòng ban và độc lập kiểu làm việc vốn đọc được file; chọn tự động hoàn toàn thì form cảnh báo rõ rủi ro trên.
 - Từ chối kết quả của bước độc lập: kèm góp ý thì chạy lại, không giới hạn số lần (như lịch); chọn "Bỏ bước
@@ -188,7 +191,7 @@ Phân loại email               [Tắt]   Cho phép giao việc [Không]
 - Mỗi luồng xem được 10 yêu cầu gần nhất: đầu vào, kết quả, trạng thái, lý do lỗi, diff nếu có. Nội dung hiện
   dạng chữ.
 - Yêu cầu chờ duyệt của bước độc lập hiện ở đây và trong danh sách chờ duyệt chung. Bảng `approvals` bắt buộc có
-  task, nên trạng thái duyệt nằm ở `n8n_step_requests` và API danh sách gộp hai nguồn.
+  task, nên trạng thái duyệt nằm ở `n8n_step_requests`; chuông gộp hai nguồn trên giao diện.
 
 ## 9. Kiến trúc
 
@@ -207,7 +210,9 @@ Phân loại email               [Tắt]   Cho phép giao việc [Không]
 Mỗi đợt một kế hoạch, một PR, dùng được ngay.
 
 1. **Kết nối, danh sách luồng, AI gợi ý** (bước n8n thường): mục 4, 7, phần luồng của mục 8.
-2. **Bước việc: phòng ban và độc lập kiểu trả lời**: mục 5, 6. AI gợi ý dùng được bước việc.
+2. **Bước việc: phòng ban và độc lập kiểu trả lời**: mục 5, 6. AI gợi ý dùng được bước việc. _Đã xong, đã thử
+   với n8n 2.50.20: vòng lặp hai email, duyệt và làm lại kèm góp ý, tắt aiteam giữa chừng, huỷ lần chạy trên n8n,
+   email giấu lệnh đọc file, dán bước vào trình soạn thảo, AI gợi ý luồng có bước việc._
 3. **Độc lập kiểu làm việc, và trả file** (ảnh, tài liệu) cho bước sau. Trước đợt này kết quả là chữ/JSON; cách
    chuyển file thiết kế thêm khi tới.
 

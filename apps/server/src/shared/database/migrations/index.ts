@@ -20,6 +20,7 @@ import deliveriesSql from './018_deliveries.sql';
 import youtubeActionSql from './019_youtube_action.sql';
 import customRolesSql from './020_custom_roles.sql';
 import n8nConnectionsSql from './021_n8n_connections.sql';
+import n8nStepsSql from './022_n8n_steps.sql';
 
 /** Every schema migration, in ascending version order. Append only; never edit a released one. */
 export const ALL_MIGRATIONS: readonly SqlMigration[] = [
@@ -69,4 +70,5 @@ export const ALL_MIGRATIONS: readonly SqlMigration[] = [
   { version: 19, name: 'youtube-action', sql: youtubeActionSql, rebuildsTables: true },
   { version: 20, name: 'custom-roles', sql: customRolesSql, rebuildsTables: true },
   { version: 21, name: 'n8n-connections', sql: n8nConnectionsSql },
+  { version: 22, name: 'n8n-steps', sql: n8nStepsSql },
 ];

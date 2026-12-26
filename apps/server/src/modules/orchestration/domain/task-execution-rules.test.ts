@@ -231,6 +231,7 @@ describe('buildStepPrompt', () => {
     knowledge: null,
     canUseNetwork: false,
     outbox: null,
+    taskInput: null,
     unattended: false,
   };
 
@@ -279,6 +280,7 @@ describe('buildStepPrompt', () => {
       canEditWorkspace: false,
     });
     const reviewPrompt = buildReviewPrompt({
+      taskInput: null,
       taskCode: 'T-1',
       title: 'x',
       goal: base.goal,
@@ -378,6 +380,7 @@ describe('buildStepPrompt', () => {
       canUseNetwork: false,
     });
     const reviewPrompt = buildReviewPrompt({
+      taskInput: null,
       taskCode: 'T-1',
       title: 'x',
       goal: base.goal,

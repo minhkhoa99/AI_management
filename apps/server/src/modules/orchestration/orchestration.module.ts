@@ -50,6 +50,8 @@ import { TaskKnowledgeBriefer } from './application/use-cases/task-knowledge-bri
 import { QuotaWaitPlanner } from './application/use-cases/quota-wait-planner';
 import { TaskCheckpoints } from './application/use-cases/task-checkpoints';
 import { TaskHandover } from './application/use-cases/task-handover';
+import { OldTaskWorkspaces } from './application/use-cases/old-task-workspaces';
+import { TaskTemplatePolicy } from './application/use-cases/task-template-policy';
 import { TaskOutboxGate } from './application/use-cases/task-outbox-gate';
 import { TaskProgression } from './application/use-cases/task-progression';
 import { TaskRemoval } from './application/use-cases/task-removal';
@@ -224,6 +226,8 @@ import { SkillsModule } from '../skills/skills.module';
     TaskRemoval,
     TaskCheckpoints,
     QuotaWaitPlanner,
+    TaskTemplatePolicy,
+    OldTaskWorkspaces,
     TaskHandover,
     SessionEventRecorder,
     StepReviewLauncher,
@@ -264,8 +268,9 @@ import { SkillsModule } from '../skills/skills.module';
   exports: [
     CreateTaskUseCase,
     ReleaseTaskWorkspaceUseCase,
-    TaskPlacementPolicy,
-    WorkingDirectoryPolicy,
+    TaskTemplatePolicy,
+    OldTaskWorkspaces,
+    QuotaWaitPlanner,
     TaskOutboxGate,
     TaskSchedulerLoop,
     STAFF_DIRECTORY,

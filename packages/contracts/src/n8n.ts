@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { n8nFlowIdSchema } from './n8n-step-requests';
+import { suggestedN8nStepSchema } from './n8n-suggested-step';
 import { entityIdSchema, memberEngineShape } from './organization';
 import { apiBaseUrlSchema } from './providers';
 
@@ -47,8 +49,6 @@ export type N8nConnectionCheck = z.infer<typeof n8nConnectionCheckSchema>;
 
 // ---- Flows ----------------------------------------------------------------------------------
 
-export const n8nFlowIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'Mã luồng không hợp lệ');
-
 /** Never stored: read from n8n each time. `unknown`: a status this version does not know. */
 export const N8N_RUN_STATUSES = [
   'success',
@@ -69,6 +69,8 @@ export const n8nFlowSchema = z.object({
   stepNames: z.array(z.string()),
   lastRun: z.object({ status: n8nRunStatusSchema, startedAt: z.string().nullable() }).nullable(),
   editorUrl: z.string(),
+  /** The user lets it hand work to aiteam. */
+  handover: z.boolean(),
 });
 export type N8nFlow = z.infer<typeof n8nFlowSchema>;
 
@@ -102,6 +104,15 @@ export const n8nDraftNodeSchema = z.object({
   parameters: z.record(z.string(), z.unknown()),
 });
 export type N8nDraftNode = z.infer<typeof n8nDraftNodeSchema>;
+
+/** A draft's step done by aiteam; written to n8n as two nodes. */
+export const AITEAM_STEP_TYPE = 'aiteam.step';
+export const aiteamStepParametersSchema = z.object({
+  /** A saved step, or a new one the user has to save before the flow can be created. */
+  step: z.union([entityIdSchema, suggestedN8nStepSchema]),
+  /** Expression of n8n for what is handed over. */
+  input: z.string().trim().min(1).max(2000).default('={{ $json }}'),
+});
 
 export const n8nDraftLinkSchema = z.object({
   from: z.string(),
@@ -146,6 +157,8 @@ export const n8nFlowProposalSchema = z.object({
   draft: n8nFlowDraftSchema,
   /** Steps that run code, call any address or can be started from outside. */
   nodesToReview: z.array(z.string()),
+  /** Steps of aiteam that do not exist yet. */
+  newSteps: z.array(z.object({ nodeName: z.string(), step: suggestedN8nStepSchema })),
   /** Accounts the user still has to attach in n8n. */
   credentialsNeeded: z.array(z.object({ nodeName: z.string(), label: z.string() })),
 });

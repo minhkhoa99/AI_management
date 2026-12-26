@@ -91,11 +91,12 @@ export async function waitFor<T>(
   accept: (value: T) => boolean,
   label: string,
 ): Promise<T> {
-  const deadline = Date.now() + 50_000;
+  // Not Date: some tests stop that clock.
+  const deadline = performance.now() + 50_000;
   for (;;) {
     const value = await read();
     if (accept(value)) return value;
-    if (Date.now() > deadline) {
+    if (performance.now() > deadline) {
       throw new Error(`Timed out waiting for ${label}: ${JSON.stringify(value)}`);
     }
     await new Promise((resolve) => setTimeout(resolve, 100));

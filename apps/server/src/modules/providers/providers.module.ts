@@ -180,6 +180,7 @@ import { ProviderConnectionsController } from './presentation/controllers/provid
     AGENT_RUN_PREPARER,
     ENGINE_QUOTA_GATEWAY,
     ONE_SHOT_AGENT_RUNNER,
+    SAMPLE_WORKSPACE_FACTORY,
     SECRET_VAULT,
   ],
 })
