@@ -27,15 +27,15 @@ export class ListStepRequestsUseCase {
   ) {}
 
   listStepRequests(query: N8nStepRequestQuery): N8nStepRequestDto[] {
-    const requests =
-      'status' in query
-        ? this.requestRepository.listRequestsWaitingApproval()
-        : this.requestRepository.listRequestsOfFlow(
-            query.connectionId,
-            query.flowId,
-            N8N_LISTED_REQUESTS,
-          );
-    return requests.map((request) => this.presentRequest(request));
+    return this.findRequests(query).map((request) => this.presentRequest(request));
+  }
+
+  private findRequests(query: N8nStepRequestQuery): N8nStepRequest[] {
+    if ('status' in query) return this.requestRepository.listRequestsWaitingApproval();
+    const { connectionId, flowId } = query;
+    return flowId === undefined
+      ? this.requestRepository.listOpenRequestsOfConnection(connectionId)
+      : this.requestRepository.listRequestsOfFlow(connectionId, flowId, N8N_LISTED_REQUESTS);
   }
 
   /** Never the address the result goes to. */

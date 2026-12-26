@@ -191,6 +191,20 @@ describe('returning results to n8n', { timeout: 60_000 }, () => {
         expect.objectContaining({ stepName: 'Phân loại', connectionId: harness.connectionId }),
       ]);
       expect((await harness.app.callApi('GET', '/api/n8n/step-requests')).statusCode).toBe(400);
+      const listOpen = async () =>
+        n8nStepRequestListSchema.parse(
+          (
+            await harness.app.callApi(
+              'GET',
+              `/api/n8n/step-requests?connectionId=${harness.connectionId}`,
+            )
+          ).body,
+        );
+      const [open] = await listOpen();
+      expect(open?.status).toBe('waiting_approval');
+      await harness.decide(open?.id ?? '', 'skip');
+      await harness.waitForStatus('r1', 'returned');
+      expect(await listOpen()).toEqual([]);
     });
 
     it('returns an approved result, and only once', async () => {

@@ -1,6 +1,12 @@
-import { N8N_RUN_STATUSES } from '@aiteam/contracts';
+import { N8N_REQUEST_STATUSES, N8N_RUN_STATUSES } from '@aiteam/contracts';
 import { describe, expect, it } from 'vitest';
-import { describeNextSteps, describeRunStatus, describeSteps } from './n8n-labels';
+import {
+  describeNextSteps,
+  describeRequestStatus,
+  describeRunStatus,
+  describeSteps,
+  putSavedStep,
+} from './n8n-labels';
 
 describe('describeRunStatus', () => {
   it('names every status', () => {
@@ -11,6 +17,46 @@ describe('describeRunStatus', () => {
       'Đang chờ',
       'Đã huỷ',
       'Không rõ',
+    ]);
+  });
+});
+
+describe('describeRequestStatus', () => {
+  it('names every status', () => {
+    expect(N8N_REQUEST_STATUSES.map(describeRequestStatus)).toEqual([
+      'Chờ tới lượt',
+      'Đang làm',
+      'Chờ bạn duyệt',
+      'Đang trả kết quả',
+      'Đã trả kết quả',
+      'Đã bỏ',
+    ]);
+  });
+});
+
+describe('putSavedStep', () => {
+  it('replaces only the step that was saved', () => {
+    const step = { name: 'x', instructions: 'y', result: { kind: 'text' as const } };
+    const node = (name: string) => ({
+      name,
+      type: 'aiteam.step',
+      typeVersion: 1,
+      parameters: { step, input: '={{ $json }}' },
+    });
+    const proposal = {
+      draft: { name: 'Luồng', nodes: [node('A'), node('B')], links: [] },
+      nodesToReview: [],
+      newSteps: [
+        { nodeName: 'A', step },
+        { nodeName: 'B', step },
+      ],
+      credentialsNeeded: [],
+    };
+    const { draft, newSteps } = putSavedStep(proposal, 'A', 's-1');
+    expect(newSteps).toEqual([{ nodeName: 'B', step }]);
+    expect(draft.nodes).toEqual([
+      { ...node('A'), parameters: { step: 's-1', input: '={{ $json }}' } },
+      node('B'),
     ]);
   });
 });

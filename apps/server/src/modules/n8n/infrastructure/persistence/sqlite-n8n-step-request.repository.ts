@@ -2,6 +2,7 @@ import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import { Inject, Injectable } from '@nestjs/common';
 import { FINISHED_TASK_STATUSES, type N8nRequestStatus } from '@aiteam/contracts';
 import { SQLITE_DATABASE } from '../../../../shared/database/sqlite-connection';
+import { LiveUpdateHub } from '../../../../shared/events/live-update-hub';
 import {
   N8nStepRequest,
   type N8nStepRequestState,
@@ -81,9 +82,13 @@ export class SqliteN8nStepRequestRepository implements N8nStepRequestRepository 
   private readonly releasableStatement: StatementSync;
   private readonly returningStatement: StatementSync;
   private readonly ofFlowStatement: StatementSync;
+  private readonly allOpenOfConnectionStatement: StatementSync;
   private readonly waitingApprovalStatement: StatementSync;
 
-  constructor(@Inject(SQLITE_DATABASE) database: DatabaseSync) {
+  constructor(
+    @Inject(SQLITE_DATABASE) database: DatabaseSync,
+    private readonly liveUpdateHub: LiveUpdateHub,
+  ) {
     const placeholders = [...RECEIVED_COLUMNS, ...PROGRESS_COLUMNS].map(() => '?').join(', ');
     this.insertStatement = database.prepare(
       `INSERT INTO n8n_step_requests (${COLUMNS}) VALUES (${placeholders})
@@ -145,6 +150,9 @@ export class SqliteN8nStepRequestRepository implements N8nStepRequestRepository 
       `SELECT ${COLUMNS} FROM n8n_step_requests
        WHERE connection_id = ? AND flow_id = ? ORDER BY rowid DESC LIMIT ?`,
     );
+    this.allOpenOfConnectionStatement = database.prepare(
+      `SELECT ${COLUMNS} FROM n8n_step_requests WHERE connection_id = ? AND ${OPEN} ORDER BY rowid`,
+    );
     this.waitingApprovalStatement = database.prepare(
       `SELECT ${COLUMNS} FROM n8n_step_requests WHERE status = 'waiting_approval' ORDER BY rowid`,
     );
@@ -166,6 +174,7 @@ export class SqliteN8nStepRequestRepository implements N8nStepRequestRepository 
       state.createdAt,
       ...describeProgress(state),
     );
+    this.announceRequestChange();
   }
 
   findRequest(requestId: string): N8nStepRequest | undefined {
@@ -174,6 +183,7 @@ export class SqliteN8nStepRequestRepository implements N8nStepRequestRepository 
 
   updateRequest(request: N8nStepRequest): void {
     this.updateStatement.run(...describeProgress(request.toState()), request.id);
+    this.announceRequestChange();
   }
 
   hasOpenRequestOfRun(connectionId: string, executionId: string): boolean {
@@ -230,12 +240,26 @@ export class SqliteN8nStepRequestRepository implements N8nStepRequestRepository 
     return this.ofFlowStatement.all(connectionId, flowId, limit).map(restoreRow);
   }
 
+  listOpenRequestsOfConnection(connectionId: string): N8nStepRequest[] {
+    return this.allOpenOfConnectionStatement.all(connectionId).map(restoreRow);
+  }
+
   listRequestsWaitingApproval(): N8nStepRequest[] {
     return this.waitingApprovalStatement.all().map(restoreRow);
   }
 
   requeueInterruptedAnswers(): void {
     this.requeueAnswersStatement.run();
+  }
+
+  private announceRequestChange(): void {
+    this.liveUpdateHub.publishLiveUpdate({
+      type: 'n8n_request.changed',
+      taskId: null,
+      departmentId: null,
+      agentId: null,
+      event: null,
+    });
   }
 }
 

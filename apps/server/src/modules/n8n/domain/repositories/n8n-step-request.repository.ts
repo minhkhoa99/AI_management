@@ -29,6 +29,8 @@ export interface N8nStepRequestRepository {
   /** Newest first. */
   listRequestsOfFlow(connectionId: string, flowId: string, limit: number): N8nStepRequest[];
   /** Oldest first. */
+  listOpenRequestsOfConnection(connectionId: string): N8nStepRequest[];
+  /** Oldest first. */
   listRequestsWaitingApproval(): N8nStepRequest[];
   /** Work an AI had not finished when the app stopped goes back in line. */
   requeueInterruptedAnswers(): void;

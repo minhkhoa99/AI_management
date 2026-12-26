@@ -6,15 +6,16 @@ import type { N8nConnection, N8nFlow } from '@aiteam/contracts';
 import { useApiQuery } from '../../../shared/api/use-api-query';
 import { controlStyles, StatusNotice, ToggleSwitch } from '../../../shared/ui/controls';
 import { useActionOutcome } from '../../../shared/ui/use-action-outcome';
-import { loadN8nConnections, loadN8nFlows, toggleN8nFlow } from '../n8n-api';
+import { allowFlowHandover, loadN8nConnections, loadN8nFlows, toggleN8nFlow } from '../n8n-api';
 import { describeRunStatus, describeSteps } from '../n8n-labels';
 import { N8nFlowAiPanel } from './n8n-flow-ai-panel';
+import { FlowRequests, OpenRequests } from './n8n-step-requests';
 import styles from './n8n.module.css';
 
 /** "Luồng n8n" of /automations: n8n is only called while this tab is open. */
-export function N8nFlowsTab() {
+export function N8nFlowsTab({ openedConnectionId }: { openedConnectionId: string | null }) {
   const connections = useApiQuery('n8n-connections', loadN8nConnections);
-  const [chosenId, setChosenId] = useState<string | null>(null);
+  const [chosenId, setChosenId] = useState(openedConnectionId);
 
   if (connections.status === 'loading') return <p className={styles.muted}>Đang tải kết nối…</p>;
   if (connections.status === 'error') {
@@ -94,6 +95,7 @@ function ConnectionFlows({ connection }: { connection: N8nConnection }) {
         </div>
       </div>
       {isAiOpen && <N8nFlowAiPanel connection={connection} onClose={() => setIsAiOpen(false)} />}
+      <OpenRequests connectionId={connection.id} />
       {flows.status === 'loading' && <p className={styles.muted}>Đang đọc luồng từ n8n…</p>}
       {flows.status === 'error' && <StatusNotice outcome={{ tone: 'error', error: flows.error }} />}
       {flows.status === 'success' && (
@@ -121,6 +123,18 @@ function ConnectionFlows({ connection }: { connection: N8nConnection }) {
 function FlowCard({ connectionId, flow }: { connectionId: string; flow: N8nFlow }) {
   const { outcome, isPending, performAction } = useActionOutcome();
   const { lastRun } = flow;
+  const [showsRequests, setShowsRequests] = useState(false);
+  /** Until the list is read again the card shows the old state: no second click meanwhile. */
+  const [changedFlow, setChangedFlow] = useState<N8nFlow | null>(null);
+  const isLocked = isPending || changedFlow === flow;
+  const changeFlow = async <Result extends object>(
+    startChange: () => Promise<Result>,
+    describeSuccess: (result: Result) => string | null,
+  ) => {
+    setChangedFlow(flow);
+    const changed = await performAction(startChange, describeSuccess);
+    if (changed === undefined) setChangedFlow(null);
+  };
   return (
     <article className={`${controlStyles.panel} ${styles.card}`} aria-label={flow.name}>
       <div className={styles.header}>
@@ -130,11 +144,29 @@ function FlowCard({ connectionId, flow }: { connectionId: string; flow: N8nFlow 
             pressed={flow.active}
             accessibleLabel={`${flow.active ? 'Tắt' : 'Bật'} luồng ${flow.name}`}
             visibleLabel={flow.active ? 'Đang bật' : 'Đang tắt'}
-            disabled={isPending}
+            disabled={isLocked}
             onToggle={() =>
-              void performAction(
-                () => toggleN8nFlow(connectionId, flow.id, !flow.active),
+              void changeFlow(
+                async () => {
+                  await toggleN8nFlow(connectionId, flow.id, !flow.active);
+                  return {};
+                },
                 () => null,
+              )
+            }
+          />
+          <ToggleSwitch
+            pressed={flow.handover}
+            accessibleLabel={`${flow.handover ? 'Không cho' : 'Cho phép'} luồng ${flow.name} giao việc`}
+            visibleLabel={flow.handover ? 'Được giao việc' : 'Không giao việc'}
+            disabled={isLocked}
+            onToggle={() =>
+              void changeFlow(
+                () => allowFlowHandover(connectionId, flow.id, !flow.handover),
+                ({ waitingRunCount }) =>
+                  waitingRunCount === 0
+                    ? null
+                    : `Có ${waitingRunCount} lần chạy đang chờ sẵn, aiteam sẽ nhận nếu là việc giao.`,
               )
             }
           />
@@ -161,6 +193,17 @@ function FlowCard({ connectionId, flow }: { connectionId: string; flow: N8nFlow 
       <div className={styles.reason}>
         <StatusNotice outcome={outcome} />
       </div>
+      <div className={controlStyles.buttonRow}>
+        <button
+          type="button"
+          className={controlStyles.secondaryButton}
+          aria-expanded={showsRequests}
+          onClick={() => setShowsRequests(!showsRequests)}
+        >
+          {showsRequests ? 'Ẩn việc đã giao' : 'Việc đã giao'}
+        </button>
+      </div>
+      {showsRequests && <FlowRequests connectionId={connectionId} flowId={flow.id} />}
     </article>
   );
 }

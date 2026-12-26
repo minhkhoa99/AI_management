@@ -51,18 +51,21 @@
   list-style: none;
 }
 
-.step {
+.step,
+.request {
   padding: 10px 12px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
   font-size: 14px;
 }
 
-.step summary {
+.step summary,
+.request summary {
   cursor: pointer;
 }
 
-.step pre {
+.step pre,
+.request pre {
   max-height: 320px;
   margin: 10px 0 0;
   overflow: auto;
@@ -81,4 +84,21 @@
 .keyScopes {
   font-family: var(--font-mono-stack);
   font-size: 12px;
+}
+
+.request {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.resultField {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.resultField > input {
+  flex: 1 1 140px;
 }

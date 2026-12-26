@@ -1,4 +1,9 @@
-import type { N8nFlowDraft, N8nRunStatus } from '@aiteam/contracts';
+import type {
+  N8nFlowDraft,
+  N8nFlowProposal,
+  N8nRequestStatus,
+  N8nRunStatus,
+} from '@aiteam/contracts';
 
 const RUN_STATUS_LABELS: Record<N8nRunStatus, string> = {
   success: 'Thành công',
@@ -8,10 +13,22 @@ const RUN_STATUS_LABELS: Record<N8nRunStatus, string> = {
   canceled: 'Đã huỷ',
   unknown: 'Không rõ',
 };
+const REQUEST_STATUS_LABELS: Record<N8nRequestStatus, string> = {
+  received: 'Chờ tới lượt',
+  working: 'Đang làm',
+  waiting_approval: 'Chờ bạn duyệt',
+  returning: 'Đang trả kết quả',
+  returned: 'Đã trả kết quả',
+  abandoned: 'Đã bỏ',
+};
 const SHOWN_STEPS = 5;
 
 export function describeRunStatus(status: N8nRunStatus): string {
   return RUN_STATUS_LABELS[status];
+}
+
+export function describeRequestStatus(status: N8nRequestStatus): string {
+  return REQUEST_STATUS_LABELS[status];
 }
 
 export function describeSteps(stepNames: readonly string[]): string {
@@ -43,4 +60,24 @@ export function describeNextSteps({ nodes, links }: N8nFlowDraft, stepName: stri
       return branch === undefined ? target : `${branch}: ${target}`;
     })
     .join(', ');
+}
+
+/** The proposal once the user saved the new step of one node. */
+export function putSavedStep(
+  proposal: N8nFlowProposal,
+  nodeName: string,
+  stepId: string,
+): N8nFlowProposal {
+  return {
+    ...proposal,
+    newSteps: proposal.newSteps.filter((newStep) => newStep.nodeName !== nodeName),
+    draft: {
+      ...proposal.draft,
+      nodes: proposal.draft.nodes.map((node) =>
+        node.name === nodeName
+          ? { ...node, parameters: { ...node.parameters, step: stepId } }
+          : node,
+      ),
+    },
+  };
 }

@@ -112,7 +112,8 @@ export type N8nStepRequest = z.infer<typeof n8nStepRequestSchema>;
 export const n8nStepRequestListSchema = z.array(n8nStepRequestSchema);
 
 export const n8nStepRequestQuerySchema = z.union([
-  z.object({ connectionId: entityIdSchema, flowId: n8nFlowIdSchema }).strict(),
+  /** Without a flow: everything of that server that is not returned or abandoned. */
+  z.object({ connectionId: entityIdSchema, flowId: n8nFlowIdSchema.optional() }).strict(),
   z.object({ status: z.literal('waiting_approval') }).strict(),
 ]);
 export type N8nStepRequestQuery = z.infer<typeof n8nStepRequestQuerySchema>;

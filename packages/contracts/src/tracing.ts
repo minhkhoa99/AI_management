@@ -16,6 +16,7 @@ export const LIVE_UPDATE_TYPES = [
   'engine_quota.changed',
   /** A schedule was saved, ran, or could not create its task. */
   'schedule.changed',
+  'n8n_request.changed',
 ] as const;
 export type LiveUpdateType = (typeof LIVE_UPDATE_TYPES)[number];
 

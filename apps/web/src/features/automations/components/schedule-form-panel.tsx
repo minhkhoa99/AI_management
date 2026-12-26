@@ -5,8 +5,6 @@ import {
   DELIVERY_LIMIT,
   type DeliveryAction,
   type Department,
-  describeRole,
-  type SaveScheduleRequest,
   saveScheduleRequestSchema,
   type Schedule,
   SCHEDULE_EVERY_HOURS_LIMITS,
@@ -14,26 +12,25 @@ import {
   TASK_PRIORITIES,
   type TaskReviewPolicy,
 } from '@aiteam/contracts';
-import { useApiQuery } from '../../../shared/api/use-api-query';
 import { controlStyles, InlinePanel, StatusNotice } from '../../../shared/ui/controls';
 import { useActionOutcome } from '../../../shared/ui/use-action-outcome';
-import { loadAgents } from '../../organization/organization-api';
 import { PRIORITY_PRESENTATION } from '../../tasks/task-labels';
-import { pickLocalDirectory } from '../../tasks/tasks-api';
-import { loadWorkflows } from '../../workflows/workflows-api';
 import { saveSchedule } from '../automations-api';
 import { WEEKDAY_OPTIONS } from '../schedule-labels';
 import styles from './automations.module.css';
+import {
+  createTaskTemplate,
+  TaskAssignmentFields,
+  type TaskTemplate,
+  useTaskTemplateChoices,
+  WorkingDirectoryField,
+} from './task-template-fields';
 
-const DEFAULT_WORKFLOW = 'default';
-const NO_WORKFLOW = 'none';
 const TIMING_KINDS: ReadonlyArray<{ kind: ScheduleTiming['kind']; label: string }> = [
   { kind: 'daily', label: 'Hằng ngày' },
   { kind: 'weekly', label: 'Các ngày trong tuần' },
   { kind: 'every_hours', label: 'Mỗi N giờ' },
 ];
-
-type TaskTemplate = SaveScheduleRequest['task'];
 
 interface ScheduleFormPanelProps {
   departments: readonly Department[];
@@ -50,16 +47,7 @@ export function ScheduleFormPanel({
   onClose,
 }: ScheduleFormPanelProps) {
   const [template, setTemplate] = useState<TaskTemplate>(
-    editedSchedule?.task ?? {
-      departmentId: (departments.find(({ enabled }) => enabled) ?? departments[0])?.id ?? '',
-      title: '',
-      description: '',
-      criteria: '',
-      priority: 2,
-      workingDirectory: '',
-      testCommand: '',
-      previewCommand: '',
-    },
+    editedSchedule?.task ?? createTaskTemplate(departments),
   );
   const savedTiming = editedSchedule?.timing;
   const [timingKind, setTimingKind] = useState<ScheduleTiming['kind']>(
@@ -89,25 +77,8 @@ export function ScheduleFormPanel({
   const [formError, setFormError] = useState<string | null>(null);
   const { outcome, isPending, performAction } = useActionOutcome();
 
-  const { departmentId } = template;
-  const agents = useApiQuery(`agents:${departmentId}`, () => loadAgents(departmentId));
-  const workflows = useApiQuery(`workflows:${departmentId}`, () => loadWorkflows(departmentId));
-  const agentList = agents.status === 'success' ? agents.result : [];
-  const workflowList = workflows.status === 'success' ? workflows.result : [];
-  const chosenWorkflow =
-    template.workflowId === null
-      ? undefined
-      : workflowList.find((workflow) =>
-          template.workflowId === undefined
-            ? workflow.isDefault
-            : workflow.id === template.workflowId,
-        );
-  const followedSteps = chosenWorkflow?.enforce === true ? chosenWorkflow.steps : [];
-  const resultSteps = followedSteps.filter(
-    (step) => !['user', 'department', 'qc'].includes(step.ownerRole) && step.gate !== 'qc_pass',
-  );
-  const handsOff = followedSteps.some((step) => step.ownerRole === 'department');
-  const waitsForUser = followedSteps.some((step) => step.gate === 'user_approval');
+  const choices = useTaskTemplateChoices(template);
+  const { workflows, chosenWorkflow, resultSteps, handsOff, waitsForUser } = choices;
 
   const changeTemplate = (changes: Partial<TaskTemplate>) => {
     setTemplate((previous) => ({ ...previous, ...changes }));
@@ -316,124 +287,26 @@ export function ScheduleFormPanel({
             className={`${controlStyles.fieldInput} ${styles.textArea}`}
           />
         </label>
-        <div className={styles.directoryRow}>
-          <label className={controlStyles.field}>
-            Thư mục làm việc
-            <input
-              type="text"
-              value={template.workingDirectory}
-              onChange={(event) => changeTemplate({ workingDirectory: event.target.value })}
-              placeholder="Bỏ trống: mỗi lần chạy một thư mục mới"
-              className={controlStyles.fieldInput}
-            />
-          </label>
-          <button
-            type="button"
-            className={controlStyles.secondaryButton}
-            disabled={isPending}
-            onClick={() =>
-              void performAction(pickLocalDirectory, (pick) => {
-                if (pick.path !== null) changeTemplate({ workingDirectory: pick.path });
-                return null;
-              })
-            }
-          >
-            Chọn thư mục
-          </button>
-        </div>
+        <WorkingDirectoryField
+          value={template.workingDirectory}
+          onChange={(workingDirectory) => changeTemplate({ workingDirectory })}
+        />
         <p className={styles.mutedText}>
           Mỗi lần chạy bắt đầu từ commit hiện tại (HEAD) của thư mục. Agent không thấy file chưa
           commit, và không thấy kết quả lần trước nếu bạn chưa merge.
         </p>
 
         <div className={styles.formGrid}>
-          <label className={controlStyles.field}>
-            Phòng ban
-            <select
-              value={departmentId}
-              onChange={(event) =>
-                changeTemplate({
-                  departmentId: event.target.value,
-                  assigneeAgentId: undefined,
-                  workflowId: undefined,
-                })
-              }
-              className={controlStyles.fieldInput}
-            >
-              {departments.map((department) => (
-                <option key={department.id} value={department.id}>
-                  {department.name}
-                  {department.enabled ? '' : ' (đang tắt)'}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={controlStyles.field}>
-            Giao cho
-            <select
-              value={template.assigneeAgentId ?? ''}
-              onChange={(event) =>
-                changeTemplate({
-                  assigneeAgentId: event.target.value === '' ? undefined : event.target.value,
-                })
-              }
-              className={controlStyles.fieldInput}
-            >
-              <option value="">Trưởng phòng (mặc định)</option>
-              {agentList.map((agent) => (
-                <option key={agent.id} value={agent.id}>
-                  {describeRole(agent.role)} – {agent.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={controlStyles.field}>
-            Quy trình
-            <select
-              value={
-                template.workflowId === undefined
-                  ? DEFAULT_WORKFLOW
-                  : (template.workflowId ?? NO_WORKFLOW)
-              }
-              onChange={(event) => {
-                const choice = event.target.value;
-                changeTemplate({
-                  workflowId:
-                    choice === DEFAULT_WORKFLOW
-                      ? undefined
-                      : choice === NO_WORKFLOW
-                        ? null
-                        : choice,
-                });
-              }}
-              className={controlStyles.fieldInput}
-            >
-              <option value={DEFAULT_WORKFLOW}>Quy trình mặc định của phòng</option>
-              {workflowList.map((workflow) => (
-                <option key={workflow.id} value={workflow.id}>
-                  {workflow.name}
-                </option>
-              ))}
-              <option value={NO_WORKFLOW}>Không theo quy trình</option>
-            </select>
-          </label>
-          {(reviewPolicy === 'final_review' || actionId !== '') && resultSteps.length > 1 && (
-            <label className={controlStyles.field}>
-              Bước làm ra kết quả
-              <select
-                value={outputStepId}
-                onChange={(event) => setOutputStepId(event.target.value)}
-                className={controlStyles.fieldInput}
-              >
-                <option value="">Tự chọn (bước agent cuối, trừ QC)</option>
-                {resultSteps.map((step) => (
-                  <option key={step.id} value={step.id}>
-                    {step.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+          <TaskAssignmentFields
+            departments={departments}
+            template={template}
+            choices={choices}
+            onChange={changeTemplate}
+            outputStepId={outputStepId}
+            onOutputStepChange={
+              reviewPolicy === 'final_review' || actionId !== '' ? setOutputStepId : null
+            }
+          />
           <label className={controlStyles.field}>
             Ưu tiên
             <select
