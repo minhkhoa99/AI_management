@@ -9,6 +9,7 @@ import { AgentsModule } from './modules/agents/agents.module';
 import { AutomationModule } from './modules/automation/automation.module';
 import { DepartmentsModule } from './modules/departments/departments.module';
 import { KnowledgeModule } from './modules/knowledge/knowledge.module';
+import { N8nModule } from './modules/n8n/n8n.module';
 import { OrchestrationModule } from './modules/orchestration/orchestration.module';
 import { ProvidersModule } from './modules/providers/providers.module';
 import { SkillsModule } from './modules/skills/skills.module';
@@ -43,6 +44,7 @@ export class AppModule implements NestModule {
         KnowledgeModule,
         OrchestrationModule,
         AutomationModule,
+        N8nModule,
         ProvidersModule,
         TracingModule,
       ],
