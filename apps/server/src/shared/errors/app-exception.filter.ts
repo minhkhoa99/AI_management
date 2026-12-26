@@ -106,7 +106,9 @@ export class AppExceptionFilter implements ExceptionFilter {
       getCurrentTraceContext()?.traceId ?? readTraceIdFromResponse(response) ?? createTraceId();
     const { statusCode, body } = describeErrorForHttp(exception, traceId);
 
-    if (statusCode >= 500) {
+    if (exception instanceof AppError && exception.hasPrivateMessage) {
+      this.logger.warn({ traceId, statusCode, code: exception.code }, 'request refused');
+    } else if (statusCode >= 500) {
       this.logger.error(
         { err: exception, traceId, statusCode },
         'request failed with server error',

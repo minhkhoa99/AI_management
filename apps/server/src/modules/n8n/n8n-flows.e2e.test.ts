@@ -1,3 +1,4 @@
+import { inspect } from 'node:util';
 import {
   createdN8nFlowSchema,
   n8nConnectionSchema,
@@ -216,6 +217,31 @@ describe('n8n flows', () => {
       expect((await propose()).statusCode).toBe(200);
       expect(logged).toHaveBeenCalled();
       expect(JSON.stringify(logged.mock.calls)).not.toMatch(/bí mật|Tin mỗi sáng/);
+    });
+
+    it('never logs step names inside a refusal', async () => {
+      const logger = app.application.get<AppLogger>(APP_LOGGER);
+      const logged = [vi.spyOn(logger, 'warn'), vi.spyOn(logger, 'error')];
+      n8n.respondWith('POST', `${WORKFLOWS}/abc/activate`, () => ({
+        status: 400,
+        body: { message: 'Node "Gửi": Missing required credential' },
+      }));
+      const refused = await app.callApi('PATCH', `${connectionUrl}/flows/abc/active`, {
+        active: true,
+      });
+      expect(JSON.stringify(refused.body)).toContain('Gửi');
+      await app.callApi('POST', `${connectionUrl}/flows`, { draft: refusedDraft });
+      engine.respond = () => answer(refusedDraft);
+      expect(errorCodeOf((await propose()).body)).toBe('AI_PROPOSAL_INVALID');
+
+      const written = inspect(
+        logged.flatMap((spy) => spy.mock.calls),
+        { depth: 5 },
+      );
+      for (const code of ['N8N_REJECTED', 'N8N_DRAFT_INVALID', 'AI_PROPOSAL_INVALID']) {
+        expect(written).toContain(code);
+      }
+      expect(written).not.toMatch(/Gửi|executeCommand/);
     });
 
     it('creates the flow turned off', async () => {

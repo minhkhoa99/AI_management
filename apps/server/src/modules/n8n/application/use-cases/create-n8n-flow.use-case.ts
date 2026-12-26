@@ -31,7 +31,10 @@ export class CreateN8nFlowUseCase {
     const connection = requireN8nConnection(this.connectionRepository, connectionId);
     const problems = findDraftProblems(draft);
     if (problems.length > 0) {
-      throw new ValidationError(problems.join(' '), { code: 'N8N_DRAFT_INVALID' });
+      throw new ValidationError(problems.join(' '), {
+        code: 'N8N_DRAFT_INVALID',
+        hasPrivateMessage: true,
+      });
     }
     const credentials = revealN8nCredentials(connection, this.secretVault);
     const { id } = await this.gateway.createFlow(

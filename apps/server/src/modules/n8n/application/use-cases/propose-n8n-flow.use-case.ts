@@ -56,7 +56,7 @@ export class ProposeN8nFlowUseCase {
     if (attempt.draft === null) {
       throw new EngineUnavailableError(
         `AI chưa dựng được luồng dùng được. ${attempt.problems[0] ?? ''} Thử lại hoặc mô tả rõ hơn.`,
-        { code: PROPOSAL_INVALID },
+        { code: PROPOSAL_INVALID, hasPrivateMessage: true },
       );
     }
     return describeDraft(attempt.draft);

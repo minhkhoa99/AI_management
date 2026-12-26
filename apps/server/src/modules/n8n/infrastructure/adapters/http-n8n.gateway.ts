@@ -243,6 +243,8 @@ function describeRefusal({ status, text }: N8nAnswer): AppError {
   const reason = refusal.success ? refusal.data.message.slice(0, REASON_MAX_LENGTH) : '';
   return new ValidationError(`n8n từ chối (HTTP ${status}). ${reason}`.trim(), {
     code: 'N8N_REJECTED',
+    // n8n names the steps of the user's flow.
+    hasPrivateMessage: true,
   });
 }
 
