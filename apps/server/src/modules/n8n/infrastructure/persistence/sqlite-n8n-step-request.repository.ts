@@ -1,6 +1,6 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import { Inject, Injectable } from '@nestjs/common';
-import type { N8nRequestStatus } from '@aiteam/contracts';
+import { FINISHED_TASK_STATUSES, type N8nRequestStatus } from '@aiteam/contracts';
 import { SQLITE_DATABASE } from '../../../../shared/database/sqlite-connection';
 import {
   N8nStepRequest,
@@ -30,6 +30,7 @@ interface N8nStepRequestRow {
   run_after: string | null;
   started_at: string | null;
   sent_at: string | null;
+  outbox_rejections: number;
 }
 
 const RECEIVED_COLUMNS = [
@@ -55,8 +56,10 @@ const PROGRESS_COLUMNS = [
   'run_after',
   'started_at',
   'sent_at',
+  'outbox_rejections',
 ];
 const COLUMNS = [...RECEIVED_COLUMNS, ...PROGRESS_COLUMNS].join(', ');
+const FINISHED_LIST = FINISHED_TASK_STATUSES.map((status) => `'${status}'`).join(', ');
 const OPEN = "status NOT IN ('returned', 'abandoned')";
 
 @Injectable()
@@ -71,6 +74,10 @@ export class SqliteN8nStepRequestRepository implements N8nStepRequestRepository 
   private readonly countStartedStatement: StatementSync;
   private readonly clearWaitsStatement: StatementSync;
   private readonly requeueAnswersStatement: StatementSync;
+  private readonly inDepartmentsStatement: StatementSync;
+  private readonly ofTaskStatement: StatementSync;
+  private readonly openOutboxStatement: StatementSync;
+  private readonly releasableStatement: StatementSync;
   private readonly returningStatement: StatementSync;
   private readonly ofFlowStatement: StatementSync;
   private readonly waitingApprovalStatement: StatementSync;
@@ -108,6 +115,23 @@ export class SqliteN8nStepRequestRepository implements N8nStepRequestRepository 
     this.requeueAnswersStatement = database.prepare(
       `UPDATE n8n_step_requests SET status = 'received' WHERE status = 'working'
          AND step_id IN (SELECT id FROM n8n_steps WHERE json_extract(runner_json, '$.kind') = 'answer')`,
+    );
+    this.inDepartmentsStatement = database.prepare(
+      `SELECT ${COLUMNS} FROM n8n_step_requests WHERE status = 'working'
+         AND step_id IN (SELECT id FROM n8n_steps WHERE json_extract(runner_json, '$.kind') = 'department')`,
+    );
+    this.ofTaskStatement = database.prepare(
+      `SELECT ${COLUMNS} FROM n8n_step_requests WHERE task_id = ?`,
+    );
+    this.openOutboxStatement = database.prepare(
+      'UPDATE n8n_step_requests SET outbox_opened = 1 WHERE task_id = ? AND outbox_opened = 0',
+    );
+    this.releasableStatement = database.prepare(
+      `SELECT t.id FROM (
+         SELECT task_id FROM n8n_step_requests WHERE step_id = ? AND task_id IS NOT NULL
+          ORDER BY rowid DESC LIMIT -1 OFFSET ?
+       ) old_requests JOIN tasks t ON t.id = old_requests.task_id
+       WHERE t.worktree_path IS NOT NULL AND t.status IN (${FINISHED_LIST})`,
     );
     this.returningStatement = database.prepare(
       `SELECT ${COLUMNS} FROM n8n_step_requests
@@ -172,6 +196,24 @@ export class SqliteN8nStepRequestRepository implements N8nStepRequestRepository 
     this.clearWaitsStatement.run(stepId);
   }
 
+  listRequestsInDepartments(): N8nStepRequest[] {
+    return this.inDepartmentsStatement.all().map(restoreRow);
+  }
+
+  findRequestOfTask(taskId: string): N8nStepRequest | undefined {
+    return restoreRequest(this.ofTaskStatement.get(taskId));
+  }
+
+  openOutbox(taskId: string): boolean {
+    return Number(this.openOutboxStatement.run(taskId).changes) === 1;
+  }
+
+  listTaskIdsToRelease(stepId: string, keptTasks: number): string[] {
+    return (this.releasableStatement.all(stepId, keptTasks) as Array<{ id: string }>).map(
+      ({ id }) => id,
+    );
+  }
+
   listReturning(now: string): N8nStepRequest[] {
     return this.returningStatement.all(now).map(restoreRow);
   }
@@ -201,6 +243,7 @@ function describeProgress(state: N8nStepRequestState): Array<string | number | n
     state.runAfter,
     state.startedAt,
     state.sentAt,
+    state.outboxRejections,
   ];
 }
 
@@ -231,5 +274,6 @@ function restoreRow(found: unknown): N8nStepRequest {
     runAfter: row.run_after,
     startedAt: row.started_at,
     sentAt: row.sent_at,
+    outboxRejections: row.outbox_rejections,
   });
 }

@@ -9,6 +9,7 @@ import { AppError, ValidationError } from '../../../../shared/errors/app-error';
 import { ID_GENERATOR, type IdGenerator } from '../../../../shared/identifiers/id-generator';
 import { APP_LOGGER, type AppLogger } from '../../../../shared/logging/app-logger';
 import {
+  OUTBOX_CORRECTIONS,
   OUTBOX_FOLDER,
   OUTBOX_ITEMS_FILE,
   type OutboxResult,
@@ -30,8 +31,6 @@ import {
 } from '../../domain/repositories/delivery.repository';
 import { OUTBOX_FILES, type OutboxFiles } from '../ports/delivery.ports';
 
-/** Times the agent may correct what it wrote before the task fails. */
-export const OUTBOX_CORRECTIONS = 2;
 const LISTED_SENT_ITEMS = 50;
 const LISTED_VALUE_LENGTH = 120;
 
@@ -53,6 +52,14 @@ export class CollectOutboxUseCase implements TaskOutbox, OnModuleInit {
 
   onModuleInit(): void {
     this.outboxGate.connectOutbox(this);
+  }
+
+  ownsTask(taskId: string): boolean {
+    return this.deliveryRepository.findDeliveringRun(taskId) !== undefined;
+  }
+
+  describeInput(): string | null {
+    return null;
   }
 
   openOutbox(taskId: string): boolean {
@@ -127,7 +134,11 @@ export class CollectOutboxUseCase implements TaskOutbox, OnModuleInit {
   ): Promise<NewDelivery[]> {
     const action = this.actionRepository.findAction(scheduleRun.actionId)?.toState();
     if (action === undefined) return [];
-    const content = this.outboxFiles.readItemsFile(folders.worktreePath, folders.workDirectory);
+    const content = this.outboxFiles.readOutboxFile(
+      folders.worktreePath,
+      folders.workDirectory,
+      OUTBOX_ITEMS_FILE,
+    );
     const items = parseOutboxItems(content ?? '', action.fields);
     const deliveries: NewDelivery[] = [];
     for (const [position, item] of items.entries()) {

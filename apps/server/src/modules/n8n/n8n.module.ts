@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AutomationModule } from '../automation/automation.module';
 import { OrchestrationModule } from '../orchestration/orchestration.module';
 import { ProvidersModule } from '../providers/providers.module';
 import { N8N_GATEWAY } from './application/ports/n8n-gateway.port';
@@ -26,6 +27,9 @@ import {
   DecideStepRequestUseCase,
   ListStepRequestsUseCase,
 } from './application/use-cases/step-requests.use-cases';
+import { N8nTaskOutbox } from './application/use-cases/n8n-task-outbox';
+import { SettleDepartmentRequestsUseCase } from './application/use-cases/settle-department-requests.use-case';
+import { StartDepartmentRequestsUseCase } from './application/use-cases/start-department-requests.use-case';
 import { StepRequestQueue } from './application/use-cases/step-request-queue';
 import { ReceiveHandoversUseCase } from './application/use-cases/receive-handovers.use-case';
 import { N8N_CONNECTION_REPOSITORY } from './domain/repositories/n8n-connection.repository';
@@ -43,7 +47,7 @@ import { N8nStepsController } from './presentation/controllers/n8n-steps.control
 
 /** The user's n8n servers: their flows, and flows drafted by AI. aiteam only calls out to them. */
 @Module({
-  imports: [OrchestrationModule, ProvidersModule],
+  imports: [AutomationModule, OrchestrationModule, ProvidersModule],
   controllers: [
     N8nConnectionsController,
     N8nFlowsController,
@@ -70,6 +74,9 @@ import { N8nStepsController } from './presentation/controllers/n8n-steps.control
     DeleteN8nStepUseCase,
     StepRequestQueue,
     AnswerStepRequestsUseCase,
+    N8nTaskOutbox,
+    StartDepartmentRequestsUseCase,
+    SettleDepartmentRequestsUseCase,
     ReturnStepResultsUseCase,
     ListStepRequestsUseCase,
     DecideStepRequestUseCase,

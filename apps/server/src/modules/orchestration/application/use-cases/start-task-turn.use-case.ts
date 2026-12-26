@@ -409,6 +409,7 @@ export class StartTaskTurnUseCase {
       taskCode: formatTaskCode(state.sequenceNumber),
       title: state.title,
       description: state.description,
+      taskInput: this.outboxGate.describeInput(task),
       goal: buildCompletionGoal({
         description: state.description,
         criteria: state.criteria,

@@ -12,6 +12,8 @@ export interface StepPromptInput {
   taskCode: string;
   title: string;
   description: string;
+  /** Text the task was given from outside, already quoted; null when none. */
+  taskInput: string | null;
   goal: CompletionGoal;
   /** QA documents copied into the worktree, relative to the agent's folder. */
   qaDocumentPaths: readonly string[];
@@ -47,7 +49,7 @@ export interface StepPromptInput {
   knowledge: StepKnowledge | null;
   /** Network allowed and the agent can browse (not Custom API). */
   canUseNetwork: boolean;
-  /** What to write for the schedule to send; null when nothing is sent. */
+  /** What to write for the platform to hand over; null when nothing is. */
   outbox: string | null;
 }
 
@@ -77,6 +79,7 @@ export function buildStepPrompt(input: StepPromptInput): string {
   if (input.description.trim() !== '') {
     sections.push(`Mô tả:\n${input.description.trim()}`);
   }
+  if (input.taskInput !== null) sections.push(input.taskInput);
   sections.push(describeGoal(input.goal, input.qaDocumentPaths));
 
   if (input.step === null) {
@@ -180,6 +183,7 @@ function describeKnowledge(briefing: string): string {
 export function buildReviewPrompt(input: {
   taskCode: string;
   title: string;
+  taskInput: string | null;
   goal: CompletionGoal;
   stepName: string;
   requiredOutput: string;
@@ -191,6 +195,7 @@ export function buildReviewPrompt(input: {
 }): string {
   return [
     `Bạn là ${input.reviewerRoleLabel}, cấp trên duyệt kết quả bước "${input.stepName}" của task ${input.taskCode}: ${input.title}.`,
+    input.taskInput ?? '',
     describeGoal(input.goal, []),
     input.requiredOutput.trim() === ''
       ? ''

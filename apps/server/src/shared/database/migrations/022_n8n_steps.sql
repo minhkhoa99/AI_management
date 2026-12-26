@@ -2,7 +2,7 @@
 --
 -- 1. n8n_steps: what to do and who does it (runner_json: a task template, or an engine). A flow
 --    only names the step. department_id repeats the template's, so the department is kept.
---    problem/retry_after: the last piece of work could not start.
+--    problem: the last piece of work could not start.
 -- 2. n8n_flow_permissions: flows whose waiting runs are read. No row: not allowed.
 -- 3. n8n_step_requests: one row per wait of one run (N8N_REQUEST_STATUSES). resume_url_encrypted
 --    is a secret (it carries n8n's signature). outcome_json is the exact body n8n gets.
@@ -20,7 +20,6 @@ CREATE TABLE n8n_steps (
   runner_json   TEXT    NOT NULL CHECK (json_valid(runner_json)),
   department_id TEXT    REFERENCES departments (id) ON DELETE RESTRICT,
   problem       TEXT,
-  retry_after   TEXT,
   created_at    TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 

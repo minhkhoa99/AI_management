@@ -38,6 +38,8 @@ export interface N8nStepRequestState {
   startedAt: string | null;
   /** Written before the result leaves: from then on n8n may have it. */
   sentAt: string | null;
+  /** Times in a row the department's result could not be used. */
+  outboxRejections: number;
   createdAt: string;
 }
 
@@ -81,6 +83,7 @@ export class N8nStepRequest {
       runAfter: null,
       startedAt: null,
       sentAt: null,
+      outboxRejections: 0,
       createdAt: now.toISOString(),
     });
     if (handover.kind === 'invalid') {
@@ -129,6 +132,36 @@ export class N8nStepRequest {
       problem: null,
       runAfter: null,
     };
+  }
+
+  /** The work is a task now; one that never became a task did not count. */
+  startTask(taskId: string, now: Date): void {
+    this.start(now);
+    this.state = { ...this.state, taskId };
+  }
+
+  /** What goes to n8n once the task succeeds; a later one replaces it. */
+  captureTaskResult(result: N8nStepResult, taskCode: string): void {
+    this.state = { ...this.state, outcome: { ok: true, ...result, taskCode }, outboxRejections: 0 };
+  }
+
+  /** false: the agent had its chances, and running the task again starts with all of them. */
+  rejectTaskResult(corrections: number): boolean {
+    const mayCorrect = this.state.outboxRejections < corrections;
+    this.state = {
+      ...this.state,
+      outboxRejections: mayCorrect ? this.state.outboxRejections + 1 : 0,
+    };
+    return mayCorrect;
+  }
+
+  /** The task succeeded: whoever had to approve it did. */
+  returnTaskResult(): void {
+    if (this.state.outcome?.ok !== true) {
+      this.refuse('RESULT_MISSING', 'Task đã xong nhưng không có kết quả để trả.');
+      return;
+    }
+    this.state = { ...this.state, status: 'returning', problem: null };
   }
 
   /** The flow gets ok = false; without an address nobody can tell it. */

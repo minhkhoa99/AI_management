@@ -9,4 +9,6 @@ export interface N8nStepRepository {
   insertStep(step: N8nStep): void;
   updateStep(step: N8nStep): void;
   deleteStep(stepId: string): void;
+  /** Why the last piece of work could not start; null: it did. */
+  recordProblem(stepId: string, problem: string | null): void;
 }

@@ -1,8 +1,15 @@
 /* eslint-disable id-denylist -- `data` is a field name flows on n8n read */
-import type { N8nResultField, N8nResultFormat, N8nStepResult } from '@aiteam/contracts';
+import {
+  N8N_STEP_LIMITS,
+  type N8nResultField,
+  type N8nResultFormat,
+  type N8nStepResult,
+} from '@aiteam/contracts';
 import { ValidationError } from '../../../shared/errors/app-error';
 
 export const RESULT_INVALID = 'N8N_RESULT_INVALID';
+/** Room for "ok" and the task code around the result. */
+const ENVELOPE_BYTES = 200;
 
 /** Takes the result out of an answer; the error says what to correct. */
 export function readStepResult(answer: string, format: N8nResultFormat): N8nStepResult {
@@ -13,6 +20,28 @@ export function readStepResult(answer: string, format: N8nResultFormat): N8nStep
   const content = parseJson(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
   const fields = readResultFields(content, format.fields);
   return { text: JSON.stringify(fields, null, 2), data: fields };
+}
+
+/** The result.json an agent wrote: {"text": string, "data"?: object}. */
+export function readResultFile(content: string, format: N8nResultFormat): N8nStepResult {
+  const file = parseJson(content.replace(/^\uFEFF/, ''));
+  if (typeof file !== 'object' || file === null) {
+    throw invalidResult('Kết quả phải là một đối tượng JSON.');
+  }
+  const { text, data } = file as { text?: unknown; data?: unknown };
+  const givenText = typeof text === 'string' ? text.trim() : '';
+  let result: N8nStepResult;
+  if (format.kind === 'text') {
+    if (givenText === '') throw invalidResult('Thiếu "text": nội dung kết quả, dạng chữ.');
+    result = { text: givenText, data: null };
+  } else {
+    const fields = readResultFields(data, format.fields);
+    result = { text: givenText === '' ? JSON.stringify(fields, null, 2) : givenText, data: fields };
+  }
+  if (Buffer.byteLength(JSON.stringify(result)) > N8N_STEP_LIMITS.resultBytes - ENVELOPE_BYTES) {
+    throw invalidResult('Kết quả quá 1 MB.');
+  }
+  return result;
 }
 
 /** Only the described fields are kept; an optional one that is missing becomes null. */

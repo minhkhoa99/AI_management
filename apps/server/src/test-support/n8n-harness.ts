@@ -8,6 +8,8 @@ import { expect, vi } from 'vitest';
 import { AnswerStepRequestsUseCase } from '../modules/n8n/application/use-cases/answer-step-requests.use-case';
 import { ReceiveHandoversUseCase } from '../modules/n8n/application/use-cases/receive-handovers.use-case';
 import { ReturnStepResultsUseCase } from '../modules/n8n/application/use-cases/return-step-results.use-case';
+import { SettleDepartmentRequestsUseCase } from '../modules/n8n/application/use-cases/settle-department-requests.use-case';
+import { StartDepartmentRequestsUseCase } from '../modules/n8n/application/use-cases/start-department-requests.use-case';
 import type { LocalEngineAdaptersOverride } from '../shared/runtime/local-engine-adapters-override';
 import { type FakeN8n, type FakeWait, startFakeN8n } from './fake-n8n';
 import { ScriptedEngine, waitFor } from './scripted-engine';
@@ -102,6 +104,8 @@ export class N8nHarness {
   workOnce(): void {
     void this.app.application.get(ReceiveHandoversUseCase).receiveHandovers();
     this.app.application.get(AnswerStepRequestsUseCase).startAnswering();
+    this.app.application.get(SettleDepartmentRequestsUseCase).settleDepartmentRequests();
+    void this.app.application.get(StartDepartmentRequestsUseCase).startDepartmentRequests();
     void this.app.application.get(ReturnStepResultsUseCase).returnResults();
   }
 

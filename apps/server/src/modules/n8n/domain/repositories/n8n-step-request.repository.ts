@@ -16,6 +16,13 @@ export interface N8nStepRequestRepository {
   countStartedSince(stepId: string, since: string): number;
   /** The step changed: what waited for a limit or an engine may start now. */
   clearWaits(stepId: string): void;
+  /** Work of departments that is a task, or was one until it was deleted. */
+  listRequestsInDepartments(): N8nStepRequest[];
+  findRequestOfTask(taskId: string): N8nStepRequest | undefined;
+  /** true once per task (see TaskOutbox.openOutbox). */
+  openOutbox(taskId: string): boolean;
+  /** Finished tasks of the step that still have a worktree, except the newest `keptTasks`. */
+  listTaskIdsToRelease(stepId: string, keptTasks: number): string[];
   /** Outcomes to send now, oldest first. */
   listReturning(now: string): N8nStepRequest[];
   /** Newest first. */

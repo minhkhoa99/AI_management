@@ -1,11 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AppError } from '../../../../shared/errors/app-error';
 import { APP_LOGGER, type AppLogger } from '../../../../shared/logging/app-logger';
+import { OldTaskWorkspaces } from '../../../orchestration/application/use-cases/old-task-workspaces';
 import {
   SCHEDULE_REPOSITORY,
   type ScheduleRepository,
 } from '../../domain/repositories/schedule.repository';
-import { OldRunWorkspaces } from './old-run-workspaces';
 import {
   SCHEDULE_CHANGED,
   SCHEDULE_RUN_UNFINISHED,
@@ -23,7 +23,7 @@ export class CreateDueTasksUseCase {
     @Inject(SCHEDULE_REPOSITORY) private readonly scheduleRepository: ScheduleRepository,
     @Inject(APP_LOGGER) private readonly logger: AppLogger,
     private readonly runLauncher: ScheduleRunLauncher,
-    private readonly oldRunWorkspaces: OldRunWorkspaces,
+    private readonly oldTaskWorkspaces: OldTaskWorkspaces,
   ) {}
 
   /** A schedule that cannot run never holds the others back. */
@@ -35,7 +35,9 @@ export class CreateDueTasksUseCase {
         new Date().toISOString(),
       )) {
         if (await this.createDueTask(scheduleId)) {
-          await this.oldRunWorkspaces.releaseOldWorkspaces(scheduleId);
+          await this.oldTaskWorkspaces.releaseOldWorkspaces((keptTasks) =>
+            this.scheduleRepository.listTaskIdsToRelease(scheduleId, keptTasks),
+          );
         }
       }
     } finally {

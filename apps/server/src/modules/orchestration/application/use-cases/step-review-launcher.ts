@@ -30,6 +30,7 @@ import {
   reloadTaskAfterQuotaRead,
 } from './quota-wait-planner';
 import { SessionEventRecorder } from './session-event-recorder';
+import { TaskOutboxGate } from './task-outbox-gate';
 import { TaskProgression } from './task-progression';
 import { TaskKnowledgeBriefer } from './task-knowledge-briefer';
 import { TaskRemoval } from './task-removal';
@@ -67,6 +68,7 @@ export class StepReviewLauncher {
     private readonly taskRemoval: TaskRemoval,
     private readonly quotaWaitPlanner: QuotaWaitPlanner,
     private readonly knowledgeBriefer: TaskKnowledgeBriefer,
+    private readonly outboxGate: TaskOutboxGate,
   ) {}
 
   /** Starts the review, or asks the user; the caller must not touch the task afterwards. */
@@ -110,6 +112,7 @@ export class StepReviewLauncher {
     const prompt = buildReviewPrompt({
       taskCode: formatTaskCode(state.sequenceNumber),
       title: state.title,
+      taskInput: this.outboxGate.describeInput(task),
       goal: buildCompletionGoal({
         description: state.description,
         criteria: state.criteria,

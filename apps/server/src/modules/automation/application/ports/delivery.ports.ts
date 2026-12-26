@@ -7,8 +7,8 @@ export const DELIVERY_TRANSPORTS = Symbol('DELIVERY_TRANSPORTS');
 
 /** Files an agent left in its worktree (untrusted), and the platform's copies of them. */
 export interface OutboxFiles {
-  /** .aiteam-outbox/items.json; null when the agent wrote none. */
-  readItemsFile(worktreePath: string, workDirectory: string): string | null;
+  /** A file of .aiteam-outbox/ (relative to the agent's folder); null when there is none. */
+  readOutboxFile(worktreePath: string, workDirectory: string, relativePath: string): string | null;
   /** Copies a regular file inside the worktree to the delivery's folder. */
   copyFile(input: {
     worktreePath: string;

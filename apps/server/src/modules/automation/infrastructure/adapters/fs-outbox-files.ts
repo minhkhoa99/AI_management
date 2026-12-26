@@ -13,7 +13,6 @@ import path from 'node:path';
 import { Inject, Injectable } from '@nestjs/common';
 import { ValidationError } from '../../../../shared/errors/app-error';
 import { APP_RUNTIME_CONFIG, type AppRuntimeConfig } from '../../../../app-runtime-config';
-import { OUTBOX_ITEMS_FILE } from '../../../orchestration/application/ports/task-outbox.port';
 import {
   resolveInsideWorktree,
   toWorktreeRelativePath,
@@ -21,7 +20,7 @@ import {
 import type { OutboxFiles } from '../../application/ports/delivery.ports';
 import type { DeliveryFile } from '../../domain/repositories/delivery.repository';
 
-const ITEMS_FILE_MAX_BYTES = 2 * 1024 * 1024;
+const TEXT_FILE_MAX_BYTES = 2 * 1024 * 1024;
 
 @Injectable()
 export class FsOutboxFiles implements OutboxFiles {
@@ -31,13 +30,13 @@ export class FsOutboxFiles implements OutboxFiles {
     this.deliveriesRoot = path.join(runtimeConfig.dataDirectory, 'deliveries');
   }
 
-  readItemsFile(worktreePath: string, workDirectory: string): string | null {
-    if (!existsSync(path.join(workDirectory, OUTBOX_ITEMS_FILE))) return null;
-    const itemsPath = requireRegularFile(worktreePath, workDirectory, OUTBOX_ITEMS_FILE);
-    if (statSync(itemsPath).size > ITEMS_FILE_MAX_BYTES) {
-      throw refuse('items.json lớn quá 2 MB.');
+  readOutboxFile(worktreePath: string, workDirectory: string, relativePath: string): string | null {
+    if (!existsSync(path.join(workDirectory, relativePath))) return null;
+    const filePath = requireRegularFile(worktreePath, workDirectory, relativePath);
+    if (statSync(filePath).size > TEXT_FILE_MAX_BYTES) {
+      throw refuse(`${path.basename(relativePath)} lớn quá 2 MB.`);
     }
-    return readFileSync(itemsPath, 'utf8');
+    return readFileSync(filePath, 'utf8');
   }
 
   async copyFile(input: {

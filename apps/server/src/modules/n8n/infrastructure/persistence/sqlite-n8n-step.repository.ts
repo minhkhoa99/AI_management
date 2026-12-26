@@ -26,6 +26,7 @@ export class SqliteN8nStepRepository implements N8nStepRepository {
   private readonly insertStatement: StatementSync;
   private readonly updateStatement: StatementSync;
   private readonly deleteStatement: StatementSync;
+  private readonly recordProblemStatement: StatementSync;
 
   constructor(@Inject(SQLITE_DATABASE) database: DatabaseSync) {
     this.selectAllStatement = database.prepare(
@@ -40,9 +41,10 @@ export class SqliteN8nStepRepository implements N8nStepRepository {
     );
     this.updateStatement = database.prepare(
       `UPDATE n8n_steps SET name = ?, instructions = ?, result_json = ?, review_policy = ?,
-         daily_limit = ?, runner_json = ?, department_id = ?, problem = ?, retry_after = NULL WHERE id = ?`,
+         daily_limit = ?, runner_json = ?, department_id = ?, problem = ? WHERE id = ?`,
     );
     this.deleteStatement = database.prepare('DELETE FROM n8n_steps WHERE id = ?');
+    this.recordProblemStatement = database.prepare('UPDATE n8n_steps SET problem = ? WHERE id = ?');
   }
 
   listSteps(): N8nStep[] {
@@ -64,6 +66,10 @@ export class SqliteN8nStepRepository implements N8nStepRepository {
 
   deleteStep(stepId: string): void {
     this.deleteStatement.run(stepId);
+  }
+
+  recordProblem(stepId: string, problem: string | null): void {
+    this.recordProblemStatement.run(problem, stepId);
   }
 }
 

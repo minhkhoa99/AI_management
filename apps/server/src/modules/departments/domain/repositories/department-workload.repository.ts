@@ -9,4 +9,6 @@ export interface DepartmentWorkload {
   countHandoffStepsTargeting(departmentId: string): number;
   /** Schedules (on or off) that create tasks in this department. */
   countSchedulesOfDepartment(departmentId: string): number;
+  /** Steps of n8n flows that this department does. */
+  countN8nStepsOfDepartment(departmentId: string): number;
 }
