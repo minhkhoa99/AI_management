@@ -213,7 +213,7 @@ export function N8nFlowAiPanel({
                 thiếu{proposal.credentialsNeeded.length > 0 ? ' và gắn tài khoản' : ''}, rồi bật ở
                 đây hoặc trong n8n.
                 {proposal.draft.nodes.some(({ type }) => type === AITEAM_STEP_TYPE) &&
-                  ' Luồng có bước giao cho aiteam: bật “Giao việc” của luồng ở danh sách dưới.'}
+                  ' Luồng có bước giao cho aiteam: cho phép luồng giao việc ở danh sách dưới.'}
               </p>
               <div className={controlStyles.buttonRow}>
                 <a
