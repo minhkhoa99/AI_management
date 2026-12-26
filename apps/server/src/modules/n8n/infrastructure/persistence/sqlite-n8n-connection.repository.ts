@@ -21,6 +21,7 @@ export class SqliteN8nConnectionRepository implements N8nConnectionRepository {
   private readonly insertStatement: StatementSync;
   private readonly updateStatement: StatementSync;
   private readonly deleteStatement: StatementSync;
+  private readonly selectAllowedFlowsStatement: StatementSync;
 
   constructor(@Inject(SQLITE_DATABASE) database: DatabaseSync) {
     this.selectAllStatement = database.prepare(
@@ -36,6 +37,9 @@ export class SqliteN8nConnectionRepository implements N8nConnectionRepository {
       'UPDATE n8n_connections SET name = ?, base_url = ?, encrypted_key = ?, key_hint = ? WHERE id = ?',
     );
     this.deleteStatement = database.prepare('DELETE FROM n8n_connections WHERE id = ?');
+    this.selectAllowedFlowsStatement = database.prepare(
+      'SELECT flow_id FROM n8n_flow_permissions WHERE connection_id = ? ORDER BY rowid',
+    );
   }
 
   listN8nConnections(): N8nConnection[] {
@@ -59,6 +63,12 @@ export class SqliteN8nConnectionRepository implements N8nConnectionRepository {
 
   deleteN8nConnection(connectionId: string): void {
     this.deleteStatement.run(connectionId);
+  }
+
+  listAllowedFlowIds(connectionId: string): string[] {
+    return (this.selectAllowedFlowsStatement.all(connectionId) as { flow_id: string }[]).map(
+      (row) => row.flow_id,
+    );
   }
 }
 

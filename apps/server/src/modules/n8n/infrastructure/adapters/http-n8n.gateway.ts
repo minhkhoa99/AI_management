@@ -11,7 +11,9 @@ import type {
   N8nFlowSummary,
   N8nGateway,
   N8nLatestRun,
+  StoppedRun,
 } from '../../application/ports/n8n-gateway.port';
+import type { WaitingRun } from '../../domain/handover';
 import { listStepNames, type N8nFlowDefinition } from '../../domain/n8n-flow';
 
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -29,6 +31,9 @@ const NOT_CONNECTED_CODES = new Set([
   'ENETUNREACH',
   'UND_ERR_CONNECT_TIMEOUT',
 ]);
+
+// Goes into paths; n8n sends a string, older versions a number.
+const runIdSchema = z.coerce.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 
 const flowPageSchema = z.object({
   // eslint-disable-next-line id-denylist -- field name of the n8n API
@@ -61,6 +66,43 @@ const runPageSchema = z.object({
       startedAt: z.string().nullish(),
     }),
   ),
+});
+
+const stoppedRunPageSchema = z.object({
+  // eslint-disable-next-line id-denylist -- field name of the n8n API
+  data: z.array(z.object({ id: runIdSchema, stoppedAt: z.string().nullish() })),
+});
+
+const itemsSchema = z.array(z.object({ json: z.unknown() })).nullish();
+const waitingRunSchema = z.object({
+  id: runIdSchema,
+  workflowId: n8nFlowIdSchema,
+  // eslint-disable-next-line id-denylist -- field name of the n8n API
+  data: z.object({
+    resultData: z.object({
+      lastNodeExecuted: z.string(),
+      runData: z.record(
+        z.string(),
+        z.array(
+          z.object({
+            source: z
+              .array(
+                z
+                  .object({
+                    previousNode: z.string(),
+                    previousNodeOutput: z.number().int().default(0),
+                    previousNodeRun: z.number().int().default(0),
+                  })
+                  .nullable(),
+              )
+              .default([]),
+            // eslint-disable-next-line id-denylist -- field name of the n8n API
+            data: z.object({ main: z.array(itemsSchema).optional() }).optional(),
+          }),
+        ),
+      ),
+    }),
+  }),
 });
 
 const createdFlowSchema = z.object({ id: n8nFlowIdSchema });
@@ -135,6 +177,46 @@ export class HttpN8nGateway implements N8nGateway {
     );
     if (answer.status !== 200) throw describeRefusal(answer);
   }
+
+  async listWaitingRuns(credentials: N8nCredentials, flowId: string): Promise<StoppedRun[]> {
+    const query = new URLSearchParams({
+      status: 'waiting',
+      workflowId: flowId,
+      // ponytail: only the newest 100 are seen; read more pages when a flow keeps more waiting.
+      limit: String(PAGE_SIZE),
+    });
+    const { data: runs } = parseAnswer(
+      stoppedRunPageSchema,
+      await requestList(credentials, `/executions?${query}`),
+    );
+    return runs.map(({ id, stoppedAt }) => ({ runId: id, stoppedAt: stoppedAt ?? null }));
+  }
+
+  async readWaitingRun(credentials: N8nCredentials, runId: string): Promise<WaitingRun | null> {
+    const path = `/executions/${encodeURIComponent(runId)}?includeData=true`;
+    const answer = await requestOrExplain(credentials, 'GET', path);
+    // n8n's own 404 is JSON; one of a proxy says nothing about the run.
+    if (answer.status === 404 && refusalSchema.safeParse(readJson(answer.text)).success) {
+      return null;
+    }
+    requireListAnswer(answer);
+    const { status } = parseAnswer(z.object({ status: z.string() }), answer);
+    if (status !== 'waiting') return null;
+    const { id, workflowId, data: content } = parseAnswer(waitingRunSchema, answer);
+    const { lastNodeExecuted: waitNode, runData } = content.resultData;
+    const rounds = runData[waitNode] ?? [];
+    const source = rounds.at(-1)?.source[0];
+    const previousRound =
+      source && runData[source.previousNode]?.[source.previousNodeRun]?.data?.main;
+    const items = (previousRound && previousRound[source.previousNodeOutput]) ?? [];
+    return {
+      runId: id,
+      flowId: workflowId,
+      waitNode,
+      waitRound: Math.max(rounds.length - 1, 0),
+      items: items.map(({ json }) => json),
+    };
+  }
 }
 
 interface N8nAnswer {
@@ -186,7 +268,10 @@ async function requestOrExplain(...request: Parameters<typeof sendRequest>): Pro
 }
 
 async function requestList(credentials: N8nCredentials, path: string): Promise<N8nAnswer> {
-  const answer = await requestOrExplain(credentials, 'GET', path);
+  return requireListAnswer(await requestOrExplain(credentials, 'GET', path));
+}
+
+function requireListAnswer(answer: N8nAnswer): N8nAnswer {
   if (answer.status === 404) {
     throw new ValidationError(
       'Không thấy API của n8n ở địa chỉ này. Kiểm tra URL; n8n cloud bản dùng thử không có API.',

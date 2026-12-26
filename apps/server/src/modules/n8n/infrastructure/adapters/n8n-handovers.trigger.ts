@@ -1,0 +1,22 @@
+import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { TaskSchedulerLoop } from '../../../orchestration/infrastructure/adapters/task-scheduler.loop';
+import { ReceiveHandoversUseCase } from '../../application/use-cases/receive-handovers.use-case';
+
+/**
+ * Joins the task scheduler's loop, which starts only after the startup recovery. Nothing here is
+ * waited for: a slow n8n must not hold up tasks and schedules.
+ */
+@Injectable()
+export class N8nHandoversTrigger implements OnModuleInit {
+  constructor(
+    private readonly taskSchedulerLoop: TaskSchedulerLoop,
+    private readonly receiveHandoversUseCase: ReceiveHandoversUseCase,
+  ) {}
+
+  onModuleInit(): void {
+    this.taskSchedulerLoop.addPassPreparation(() => {
+      void this.receiveHandoversUseCase.receiveHandovers();
+      return Promise.resolve();
+    });
+  }
+}

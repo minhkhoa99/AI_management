@@ -8,4 +8,6 @@ export interface N8nConnectionRepository {
   insertN8nConnection(connection: N8nConnection): void;
   updateN8nConnection(connection: N8nConnection): void;
   deleteN8nConnection(connectionId: string): void;
+  /** Flows the user lets hand over work. */
+  listAllowedFlowIds(connectionId: string): string[];
 }
